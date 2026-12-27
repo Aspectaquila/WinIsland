@@ -1,53 +1,76 @@
-# WinIsland: a Dynamic Island for Windows
+<h1 align="center">WinIsland</h1>
 
-> **AI disclosure:** WinIsland was made with AI assistance. Large parts of the code, UI design, installer,
-> website and promotional video were generated with Anthropic's Claude, directed and reviewed by the author.
+<p align="center">A Dynamic Island and app launcher for Windows 11, built with Rust and GPUI.</p>
 
-A little black island at the top of your main display that unfolds into live activities. It's a native app
-written in Rust with [GPUI](https://gpui.rs/) (the GPU UI framework behind the Zed editor): one small exe,
-no browser engine. Two looks, switchable any time from the top of the Settings window:
+<p align="center">
+  <strong><a href="https://github.com/Aspectaquila/WinIsland/releases/latest/download/WinIslandSetup.exe">Download for Windows x64</a></strong> &nbsp; &middot; &nbsp;
+  <a href="https://winisland.dev/#features">Try the demo</a> &nbsp; &middot; &nbsp;
+  <a href="https://github.com/Aspectaquila/WinIsland/releases/latest">Release notes</a>
+</p>
 
-| Look | What it is |
-|---|---|
-| **Dynamic Notch** | A notch flush with the top edge of the screen, with concave shoulders. Click or hover and it opens into a dashboard with playback, controls, Discord, mixer, clipboard, timer, lyrics and theme tabs. |
-| **Dynamic Island** | A floating capsule 10 px below the edge, built like the iPhone's: a compact view with content on the left and right, a second bubble that splits off when two activities run (tap it to swap), Live Activity cards for music and timers, widget tiles (sky weather, Activity-style CPU/RAM rings) and an iOS-style volume HUD. |
+[![WinIsland in Notch mode with playback controls, weather and system usage over an alpine lake](branding/preview.webp)](https://winisland.dev/)
 
-* **Idle:** time + weather (or an empty island).
-* **Live activities:** now playing (album art + visualizer from your real audio output), karaoke lyrics that sing
-  along in the island, timer, camera/mic in use.
-* **Events:** volume HUD, music pop-up on track change (can be switched off), notifications (if Windows allows),
-  greeting at start-up.
-* **Expanded view (click or hover):** album art, seek bar, controls, volume, weather, CPU/RAM, time-synced karaoke
-  lyrics from LRCLIB (click a line to jump there) and a timer. With several players open (e.g. Spotify + YouTube)
-  you choose which one you control.
-* Moving the pointer off the island closes it, however it was opened. Scroll on the island to change volume.
-  Hides during fullscreen apps, while locked and when the screen is off.
+## Get started
 
-## Install
-[Visit the website](https://winisland.dev/) or [download the latest published installer](https://github.com/Aspectaquila/WinIsland/releases/latest/download/WinIslandSetup.exe). The wizard asks for the look, the folder (per-user, no admin),
-autostart, shortcuts and lyrics. Uninstall from **Windows Settings → Apps → Installed apps → WinIsland**.
+Run **WinIslandSetup.exe** and choose a floating **Island** or a **Notch** attached to the top edge of your main display. Setup installs for your account without admin rights. To update, select your existing installation folder to keep your settings.
 
-Silent: `WinIslandSetup.exe /silent [/dir="…"] [/style=notch|island] [/noautostart] [/desktop] [/nostartmenu] [/nolaunch]`,
-uninstall: `"<install dir>\Uninstall.exe" /uninstall /silent [/keepsettings]`.
+The installer is unsigned. You can compare its SHA-256 checksum with the one on the [release page](https://github.com/Aspectaquila/WinIsland/releases/latest).
 
-## Use
-| What | How |
-|---|---|
-| Settings | **Ctrl + Alt + F**, the tray icon, or Start → *WinIsland* |
-| Switch look | the Dynamic Notch / Dynamic Island switch at the top of Settings |
-| Quit | tray icon → Exit, or Settings → General → Quit |
-| Autostart | `HKCU\…\Run\FrostDesktop` (toggle in Settings → General) |
-| Demo states | `winisland.exe --demo <scene> --demo-style notch\|island` (idle, music, expanded, lyrics, volume, drop, timer, two-activities, …) |
+| Action | How |
+| --- | --- |
+| Find an app, file or folder | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd>, type a name or full path, then use the arrow keys and <kbd>Enter</kbd>. |
+| Change the layout, font or theme | Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F</kbd> or open Settings from the tray. |
+| Expand the island | Click or hover. Move the pointer away to close it. |
+| Adjust volume | Scroll over the island. Open the mixer to change one app at a time. |
+| Quit | Choose **Exit** in the tray menu or **General → Quit** in Settings. |
 
-## Project layout
+[Search](https://winisland.dev/#search) covers installed apps and common personal folders. The island hides when an app goes fullscreen, the screen turns off or Windows locks.
+
+## Choose a layout
+
+| Floating Island | Edge-mounted Notch |
+| :---: | :---: |
+| <img src="website/assets/shots/island-two.png" width="360" alt="Music and a second activity in separate bubbles"> | <img src="website/assets/shots/notch-lyrics.png" width="360" alt="Synced lyrics in the expanded notch"> |
+| Run a timer alongside your music. Click the smaller bubble to swap activities. | Open the dashboard for playback, lyrics, quick controls, Discord voice, the mixer and clipboard history. |
+
+- **Music** &middot; Pick the player you want to control when several apps are playing. Click a synced lyric from [LRCLIB](https://lrclib.net/) to jump to that line.
+- **Quick controls** &middot; Adjust brightness, volume, Wi-Fi, Bluetooth and microphone settings on supported hardware. Battery charge and power plans appear on laptops.
+- **Live indicators** &middot; See when your camera or microphone is active, check the weather or watch CPU and memory usage.
+
+## Background performance
+
+WinIsland uses [GPUI](https://gpui.rs/) to draw the interface. The bundled version lets the display sync thread sleep while no window needs a frame.
+
+| Average CPU across all processors | Private resident memory | Total resident memory |
+| ---: | ---: | ---: |
+| 0.11% | 23.7 MB | 81.5 MB |
+
+One 60-second run of WinIsland 2.2 on Windows 11 with 20 logical processors, left untouched after startup. Private memory is included in the total. Results vary by hardware and activity.
+
+[Explore the measurements](https://winisland.dev/#performance) &middot; [View the raw samples](website/src/performance.csv)
+
+## Development
+
+<details>
+<summary><strong>Build the app and installer</strong></summary>
+
+On Windows, install Rust with the MSVC toolchain, Visual Studio C++ Build Tools and the .NET SDK. From the repository root, run these commands in PowerShell.
+
+```powershell
+cargo build --release --manifest-path winisland/Cargo.toml
+.\installer\build.ps1
 ```
-FrostDesktop\
+
+The app builds to `winisland/target/release/winisland.exe`. The installer builds to `dist/WinIslandSetup.exe`.
+
+### Project layout
+```
+WinIsland\
   winisland\      the app: Rust + GPUI. Build: cd winisland; cargo build --release → target\release\winisland.exe
-    vendor\gpui\  gpui 0.2.2 with one patch: the vsync thread sleeps while no window needs a frame (≈0% idle CPU)
+    vendor\gpui\  gpui 0.2.2 with one patch: the vsync thread sleeps while no window needs a frame
   installer\      Setup\ (the .NET Framework 4.8 wizard: Engine.cs, Ui.cs, ui\setup.*) and build.ps1
   dist\           WinIslandSetup.exe (built by installer\build.ps1)
-  website\        promotional landing page (GitHub Pages)
-  video\          After Effects promo project
+  website\        React website (Cloudflare Workers and GitHub Pages)
   branding\       app icon in all sizes (frost.ico, icon-*.png), social images; frost-v1-original.ico = the old icon
   src\, web\      the previous version (C# + WebView2), kept for reference
   tools\Capture\  WebView2 renderer used for the previous version's screenshots and video frames
@@ -55,17 +78,25 @@ FrostDesktop\
                   or in %LOCALAPPDATA%\WinIsland if the install folder isn't writable.
 ```
 
-The installer is attached to each GitHub release. Build it yourself with `installer\build.ps1`
-(needs Rust and the .NET SDK).
+</details>
 
-## Background performance
+<details>
+<summary><strong>Silent installation, removal and demo modes</strong></summary>
 
-During a 60-second test of WinIsland 2.2 on Windows 11 with 20 logical processors, the installed app averaged
-0.11% of total CPU capacity and 81.5 MB of resident memory, including 23.7 MB of private resident memory.
-The app was left untouched after startup. Results vary by machine and activity.
-[Explore the measurements](https://winisland.dev/#performance) or [download the samples](website/src/performance.csv).
+Uninstall from **Windows Settings → Apps → Installed apps → WinIsland**.
 
-## Website
+Silent: `WinIslandSetup.exe /silent [/dir="…"] [/style=notch|island] [/noautostart] [/desktop] [/nostartmenu] [/nolaunch]`,
+uninstall: `"<install dir>\Uninstall.exe" /uninstall /silent [/keepsettings]`.
+
+| What | How |
+|---|---|
+| Autostart | `HKCU\…\Run\FrostDesktop` (toggle in Settings → General) |
+| Demo states | `winisland.exe --demo <scene> --demo-style notch\|island` (idle, music, expanded, lyrics, volume, drop, timer, two-activities, …) |
+
+</details>
+
+<details>
+<summary><strong>Run and deploy the website</strong></summary>
 
 Use Node.js 24 in `website/`. Run `npm ci` and `npm run dev` for local development.
 Run `npm run build` to generate the static site in `website/dist/`. GitHub Pages deploys that directory as a mirror.
@@ -75,7 +106,13 @@ To publish the production site at [winisland.dev](https://winisland.dev/), run `
 The Worker serves the static build, redirects `www` to the root domain, and limits each IP to
 approximately 180 requests per minute per Cloudflare location, including asset requests.
 
-## License
+</details>
+
+## Credits and license
+
+The author directed and reviewed development with AI assistance from Claude and Codex across the app, installer, website and promotional material.
+
+WinIsland is an independent project. Dynamic Island is a trademark of Apple Inc.
 
 WinIsland's original source code is licensed under the [Apache License 2.0](LICENSE).
 Third-party components retain their own licenses, including [GPUI](winisland/vendor/gpui/LICENSE-APACHE),

@@ -49,9 +49,12 @@ em{font-weight:400;letter-spacing:-.035em;font-size:1.03em}
 .expanded .cover{border-radius:12px}
 .expanded .song{padding:0}
 .player input{display:block;width:100%;margin:12px 0 4px;accent-color:#b4ddff;height:16px;cursor:pointer}
-.transport{display:flex;align-items:center;justify-content:center;gap:16px}
-.transport button,.scroll,.wizard button{height:44px;width:44px;display:grid;place-items:center;border-radius:50%}
-.transport svg{width:18px;fill:currentColor}
+.transport{display:flex;align-items:center;justify-content:space-between}
+.transport a,.transport button,.scroll,.wizard button{height:44px;width:44px;display:grid;place-items:center;border-radius:50%}
+.transport svg{width:18px}
+.transport a,.transport button:first-child{color:#adc2d5}
+.transport a:hover{background:#ffffff24}
+.player progress{display:block;width:100%;height:16px;margin:12px 0 4px;accent-color:#ffbd66}
 .transport button:hover{background:#ffffff24}
 .scroll{position:absolute;bottom:3%;left:calc(50% - 22px);border:1px solid #ffffff85;color:white;background:#14384e38}
 .scroll:hover{background:#14384e77}
@@ -104,7 +107,7 @@ footer .row{gap:32px;font-size:15px}
 footer .brand{margin-right:auto}
 @media(max-width:950px){
   .wrap{width:90%}
-  nav{gap:22px}
+  nav{gap:14px;font-size:14px}
   .tour{gap:5%;grid-template-columns:1.35fr 1fr}
   .hero{background-size:128% 100%}
   .hint{left:calc(100% + 10px);color:#0a2335}

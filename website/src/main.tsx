@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Download, 
 import { SiGithub } from '@icons-pack/react-simple-icons'
 import AnimatedContent from './AnimatedContent'
 import Island from './Island'
+import SearchDemo from './SearchDemo'
 import icon from '../assets/icon.svg'
 import './style.css'
 
@@ -11,7 +12,7 @@ const repo = 'https://github.com/Aspectaquila/WinIsland'
 const download = repo + '/releases/latest/download/WinIslandSetup.exe'
 const assets = import.meta.glob<string>(['../assets/shots/{island,notch}-{exp,lyrics,timer,hud,idle}.png','../assets/shots/panel-*.png','../assets/setup-*.png'], { eager:true, query:'?url', import:'default' })
 const picture = (name:string) => assets['../assets/'+name+'.png']
-const links = ['Features','Settings','Install','FAQ']
+const links = ['Features','Search','Settings','Install','FAQ']
 const features = [
   { title:'Music controls', icon:Music2, shot:'exp', text:'Play, pause and skip tracks without switching windows. Pick the source when Spotify and your browser are both playing.' },
   { title:'Synced lyrics', icon:SlidersHorizontal, shot:'lyrics', text:'Follow the words as they’re sung. WinIsland looks up synced lyrics on LRCLIB and saves them on your PC.' },
@@ -91,6 +92,7 @@ function Tour(){
         </div>
       </AnimatedContent>
     </section>
+    <SearchDemo/>
     <section id="settings">
       <div className="wrap section">
         <h2>Make it <em>yours.</em></h2>

@@ -1,0 +1,23 @@
+{
+  "name": "winisland",
+  "main": "worker.ts",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "winisland.dev", "custom_domain": true },
+    { "pattern": "www.winisland.dev", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "ratelimits": [
+    {
+      "name": "REQUEST_LIMIT",
+      "namespace_id": "651942387",
+      "simple": { "limit": 180, "period": 60 }
+    }
+  ]
+}

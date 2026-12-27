@@ -24,7 +24,7 @@ no browser engine. Two looks, switchable any time from the top of the Settings w
   Hides during fullscreen apps, while locked and when the screen is off.
 
 ## Install
-[Visit the website](https://aspectaquila.github.io/WinIsland/) or [download the latest published installer](https://github.com/Aspectaquila/WinIsland/releases/latest/download/WinIslandSetup.exe). The wizard asks for the look, the folder (per-user, no admin),
+[Visit the website](https://winisland.dev/) or [download the latest published installer](https://github.com/Aspectaquila/WinIsland/releases/latest/download/WinIslandSetup.exe). The wizard asks for the look, the folder (per-user, no admin),
 autostart, shortcuts and lyrics. Uninstall from **Windows Settings → Apps → Installed apps → WinIsland**.
 
 Silent: `WinIslandSetup.exe /silent [/dir="…"] [/style=notch|island] [/noautostart] [/desktop] [/nostartmenu] [/nolaunch]`,
@@ -63,12 +63,17 @@ The installer is attached to each GitHub release. Build it yourself with `instal
 During a 60-second test of WinIsland 2.2 on Windows 11 with 20 logical processors, the installed app averaged
 0.11% of total CPU capacity and 81.5 MB of resident memory, including 23.7 MB of private resident memory.
 The app was left untouched after startup. Results vary by machine and activity.
-[Explore the measurements](https://aspectaquila.github.io/WinIsland/#performance) or [download the samples](website/src/performance.csv).
+[Explore the measurements](https://winisland.dev/#performance) or [download the samples](website/src/performance.csv).
 
 ## Website
 
 Use Node.js 24 in `website/`. Run `npm ci` and `npm run dev` for local development.
-Run `npm run build` to generate the static site in `website/dist/`. GitHub Pages deploys that directory.
+Run `npm run build` to generate the static site in `website/dist/`. GitHub Pages deploys that directory as a mirror.
+
+To publish the production site at [winisland.dev](https://winisland.dev/), run `npm run build` and
+`npx wrangler@4.119.0 deploy` in `website/` with the Cloudflare account that owns the domain.
+The Worker serves the static build, redirects `www` to the root domain, and limits each IP to
+approximately 180 requests per minute per Cloudflare location, including asset requests.
 
 ## License
 

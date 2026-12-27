@@ -1,0 +1,19 @@
+# WinIsland
+
+> WinIsland is a native Rust and GPUI desktop overlay for 64-bit Windows 11. It displays music, timers, weather and system controls at the top of the main display.
+
+## Product
+
+- [Home](https://winisland.dev/): Official website and interactive island demo.
+- [Features](https://winisland.dev/#features): Dynamic Notch and Dynamic Island layouts, music controls, synced lyrics and timers.
+- [Search](https://winisland.dev/#search): Version 2.2 preview of the app and file launcher. The web demo uses sample files.
+- [Performance](https://winisland.dev/#performance): Measurements from a single Windows 11 PC running version 2.2. Results vary by computer and workload.
+- [Installation](https://winisland.dev/#install): Setup walkthrough. Preview features may differ from the latest published release.
+- [FAQ](https://winisland.dev/#faq): Requirements, compatibility, privacy and removal.
+
+## Source and support
+
+- [Latest release](https://github.com/Aspectaquila/WinIsland/releases/latest): Check this page for the current downloadable version.
+- [Source code](https://github.com/Aspectaquila/WinIsland): Build instructions and project files.
+- [Apache License 2.0](https://github.com/Aspectaquila/WinIsland/blob/main/LICENSE): Original project code. Third-party components have their own licenses.
+- [Issue tracker](https://github.com/Aspectaquila/WinIsland/issues): Bug reports and feature requests.

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://winisland.dev/sitemap.xml

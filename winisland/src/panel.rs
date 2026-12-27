@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Page {
     Overview,
+    Typography,
     Island,
     Music,
     Weather,
@@ -39,6 +40,8 @@ pub struct PanelView {
     page: Page,
     page_at: Instant,
     city: Entity<TextInput>,
+    font_search: Entity<TextInput>,
+    fonts: Vec<String>,
     dialog: Option<Dialog>,
     toast: Option<(String, Instant)>,
     anims: HashMap<String, Instant>,
@@ -72,7 +75,11 @@ impl PanelView {
         });
         let preview = cx.new(|cx| IslandView::new(preview_hub.clone(), None, true, size(780.0, 330.0), cx));
         let city = cx.new(|cx| TextInput::new("e.g. Oslo", cx));
+        let font_search = cx.new(|cx| TextInput::new("Search installed fonts", cx));
+        let mut fonts = cx.text_system().all_font_names();
+        fonts.retain(|name| !name.starts_with(['.', '@']));
         let subs = vec![
+            cx.observe(&font_search, |_, _, cx| cx.notify()),
             cx.observe(&hub, |_, _, cx| cx.notify()),
             cx.subscribe(&hub, |this, _, ev: &HubEvent, cx| this.on_hub_event(ev.clone(), cx)),
             cx.subscribe(&city, |this, _, _: &SubmitEvent, cx| this.save_city(cx)),
@@ -101,6 +108,8 @@ impl PanelView {
             page: start,
             page_at: Instant::now(),
             city,
+            font_search,
+            fonts,
             dialog: None,
             toast: None,
             anims: HashMap::new(),
@@ -243,6 +252,11 @@ impl PanelView {
         self.tour = Some(cx.spawn(async move |_, cx| {
             let exec = cx.background_executor().clone();
             let wait = move |ms: u64| exec.timer(Duration::from_millis(ms));
+            let _ = pv.update(cx, |v, cx| {
+                v.tab = Tab::Controls;
+                v.expand(cx);
+            });
+            wait(5200).await;
             let mut flip = 0usize;
             loop {
                 let ios = ph.read_with(cx, |h, _| h.ios()).unwrap_or(false);
@@ -256,6 +270,7 @@ impl PanelView {
                     }
                 });
                 let _ = pv.update(cx, |v, cx| {
+                    v.tab = Tab::Home;
                     v.widgets_open = false;
                     v.primary = None;
                     v.back(cx)
@@ -313,17 +328,11 @@ fn icon_sq(name: &'static str, color: u32, size: f32, radius: f32) -> Div {
         .size(px(size))
         .flex_none()
         .rounded(px(radius))
-        .bg(linear_gradient(180.0, linear_color_stop(lighten(color, 0.12), 0.0), linear_color_stop(hex(color), 1.0)))
+        .bg(with_alpha(hex(color), 0.16))
         .flex()
         .items_center()
         .justify_center()
-        .child(icon(name, size * 0.62, gpui::white()))
-}
-
-fn lighten(c: u32, by: f32) -> Hsla {
-    let mut h: Hsla = hex(c).into();
-    h.l = (h.l + by).min(1.0);
-    h
+        .child(icon(name, size * 0.66, wa(0.9)))
 }
 
 impl PanelView {
@@ -333,7 +342,7 @@ impl PanelView {
         let pos = if on { 16.0 * t } else { 16.0 * (1.0 - t) };
         let bg_on = if on { t.clamp(0.0, 1.0) } else { 1.0 - t.clamp(0.0, 1.0) };
         let off: Hsla = hexa(0x78788060).into();
-        let blue: Hsla = hex(BLUE).into();
+        let blue: Hsla = hex(palette(self.hub.read(cx)).accent).into();
         let bg = Hsla { h: blue.h, s: blue.s * bg_on, l: off.l + (blue.l - off.l) * bg_on, a: off.a + (1.0 - off.a) * bg_on };
         div()
             .id(id)
@@ -344,7 +353,7 @@ impl PanelView {
             .bg(bg)
             .cursor_pointer()
             .relative()
-            .child(div().absolute().top(px(2.0)).left(px(2.0 + pos)).size(px(18.0)).rounded_full().bg(gpui::white()).shadow(vec![BoxShadow {
+            .child(div().absolute().top(px(2.0)).left(px(2.0 + pos)).size(px(18.0)).rounded_full().bg(if on { hex(0x151519) } else { hex(TEXT) }).shadow(vec![BoxShadow {
                 color: ba(0.3),
                 offset: point(px(0.), px(2.)),
                 blur_radius: px(5.),
@@ -392,7 +401,7 @@ fn sect(t: &'static str) -> Div {
 
 fn title(t: &'static str, lead: &'static str) -> Div {
     div()
-        .child(div().font_family(FONT_DISPLAY).text_size(px(24.0)).font_weight(FontWeight::BOLD).child(t))
+        .child(div().text_size(px(24.0)).font_weight(FontWeight::BOLD).child(t))
         .child(div().text_color(hex(0x98989d)).mt(px(6.0)).text_size(px(13.5)).line_height(px(21.0)).max_w(px(640.0)).child(lead))
 }
 
@@ -450,9 +459,9 @@ impl Render for PanelView {
             .relative()
             .flex()
             .flex_col()
-            .bg(hexa(0x18181bc8))
+            .bg(hex(palette(self.hub.read(cx)).base))
             .text_color(hex(TEXT))
-            .font_family(FONT_TEXT)
+            .font_family(self.settings_font(cx))
             .text_size(px(14.0))
             .child(self.topbar(cx))
             .child(div().flex().flex_1().min_h_0().child(self.sidebar(cx)).child(main));
@@ -495,14 +504,10 @@ impl PanelView {
                 Some(i) => img(ImageSource::Render(i.clone())).size(px(32.0)).rounded(px(8.0)).into_any_element(),
                 None => div().size(px(32.0)).into_any_element(),
             })
-            .child(div().child(div().font_family(FONT_DISPLAY).text_size(px(15.0)).font_weight(FontWeight(650.0)).child("WinIsland")).child(div().text_size(px(11.5)).text_color(hex(0x98989d)).child("Settings")));
-        let thumb_bg = if ios {
-            linear_gradient(180.0, linear_color_stop(hex(0x3a8bff), 0.0), linear_color_stop(hex(0x0a6cff), 1.0))
-        } else {
-            linear_gradient(180.0, linear_color_stop(hex(0xe9e9ee), 0.0), linear_color_stop(hex(0xc9c9d0), 1.0))
-        };
+            .child(div().child(div().text_size(px(15.0)).font_weight(FontWeight(650.0)).child("WinIsland")).child(div().text_size(px(11.5)).text_color(hex(0x98989d)).child("Settings")));
+        let thumb_bg = hex(palette(self.hub.read(cx)).accent);
         let seg_btn = |id: &'static str, ic: &'static str, label: &'static str, on: bool, style: &'static str, cx: &mut Context<Self>| {
-            let fg: Hsla = if on { if ios { gpui::white() } else { hex(0x111111).into() } } else { hex(0x98989d).into() };
+            let fg: Hsla = if on { hex(0x111111).into() } else { hex(0x98989d).into() };
             div()
                 .id(id)
                 .relative()
@@ -536,13 +541,7 @@ impl PanelView {
                     .w(px(seg_w))
                     .h(px(32.0))
                     .rounded(px(9.0))
-                    .bg(thumb_bg)
-                    .shadow(vec![BoxShadow {
-                        color: if ios { with_alpha(hex(BLUE), 0.45) } else { ba(0.35) },
-                        offset: point(px(0.), px(3.)),
-                        blur_radius: px(10.),
-                        spread_radius: px(0.),
-                    }]),
+                    .bg(thumb_bg),
             )
             .child(seg_btn("look-notch", "laptop", "Dynamic Notch", !ios, "notch", cx))
             .child(seg_btn("look-island", "phone", "Dynamic Island", ios, "island", cx));
@@ -566,7 +565,7 @@ impl PanelView {
             .flex()
             .items_center()
             .px(px(20.0))
-            .bg(hexa(0x1e1e228c))
+            .bg(wa(0.025))
             .border_b_1()
             .border_color(wa(0.075))
             .child(div().flex_1().child(brand))
@@ -575,20 +574,21 @@ impl PanelView {
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let item = |id: &'static str, p: Page, ic: &'static str, color: u32, label: &'static str, cx: &mut Context<Self>| {
+        let accent = hex(palette(self.hub.read(cx)).accent);
+        let item = |id: &'static str, p: Page, ic: &'static str, _color: u32, label: &'static str, cx: &mut Context<Self>| {
             let on = self.page == p;
             div()
                 .id(id)
-                .h(px(34.0))
-                .px(px(9.0))
+                .h(px(44.0))
+                .px(px(12.0))
                 .rounded(px(8.0))
                 .flex()
                 .items_center()
                 .gap(px(11.0))
                 .cursor_pointer()
-                .when(on, |d| d.bg(hexa(0x0a84ffeb)).shadow(vec![BoxShadow { color: with_alpha(hex(BLUE), 0.3), offset: point(px(0.), px(2.)), blur_radius: px(10.), spread_radius: px(0.) }]))
+                .when(on, |d| d.bg(with_alpha(accent, 0.13)).text_color(accent))
                 .when(!on, |d| d.hover(|s| s.bg(wa(0.055))))
-                .child(icon_sq(ic, color, 22.0, 6.0))
+                .child(icon(ic, 18.0, if on { accent.into() } else { wa(0.65) }))
                 .child(div().text_size(px(13.5)).font_weight(FontWeight::MEDIUM).child(label))
                 .on_click(cx.listener(move |this, _, _, cx| this.show_page(p, cx)))
         };
@@ -603,13 +603,14 @@ impl PanelView {
             .pt(px(18.0))
             .px(px(12.0))
             .pb(px(14.0))
-            .bg(hexa(0x2c2c306b))
+            .bg(wa(0.025))
             .border_r_1()
             .border_color(wa(0.075))
-            .child(item("nav-overview", Page::Overview, "sparkle", INDIGO, "Overview", cx))
+            .child(item("nav-overview", Page::Overview, "home", INDIGO, "Overview", cx))
             .child(item("nav-island", Page::Island, "island", GRAPHITE, "Island", cx))
             .child(item("nav-music", Page::Music, "music", PINK, "Music & Lyrics", cx))
             .child(item("nav-weather", Page::Weather, "cloud", BLUE, "Weather", cx))
+            .child(item("nav-font", Page::Typography, "type", GREY, "Fonts", cx).font_family(FONT_TEXT))
             .child(item("nav-about", Page::General, "info", GREY, "General", cx))
             .child(div().flex_1())
             .child(
@@ -631,6 +632,7 @@ impl PanelView {
     fn page_view(&mut self, stage_w: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let k = crate::spring::ease_out(self.page_at.elapsed().as_secs_f32() / 0.45);
         let body = match self.page {
+            Page::Typography => self.typography(cx),
             Page::Overview => self.overview(stage_w, cx),
             Page::Island => self.island_page(cx),
             Page::Music => self.music_page(cx),
@@ -640,76 +642,56 @@ impl PanelView {
         div().w_full().max_w(px(820.0)).mx_auto().opacity(k).mt(px(10.0 * (1.0 - k))).child(body).into_any_element()
     }
 
+    fn settings_font(&self, cx: &App) -> String {
+        let name = self.hub.read(cx).settings.s("general.font");
+        if self.fonts.contains(&name) { name } else { "Georgia".into() }
+    }
+
+    fn typography(&self, cx: &Context<Self>) -> AnyElement {
+        let selected = self.settings_font(cx);
+        let query = self.font_search.read(cx).text().to_lowercase();
+        let accent = hex(palette(self.hub.read(cx)).accent);
+        let names = self.fonts.iter().filter(|name| name.to_lowercase().contains(&query)).cloned().collect::<Vec<_>>();
+        let count = names.len();
+        let list = uniform_list(("fonts", count), count, cx.processor(move |_, range: std::ops::Range<usize>, _, cx| {
+            range.map(|index| {
+                let name = names[index].clone();
+                let active = name == selected;
+                div().id(("family",index)).h(px(56.)).px(px(16.)).flex().items_center()
+                    .gap(px(16.)).rounded(px(10.)).cursor_pointer()
+                    .when(active, |d| d.bg(with_alpha(accent,0.12)))
+                    .hover(|s| s.bg(wa(0.08)))
+                    .child(div().w(px(228.)).truncate().font_family(FONT_TEXT).child(name.clone()))
+                    .child(div().flex_1().truncate().font_family(name.clone()).text_size(px(19.)).child("WinIsland   12:45"))
+                    .when(active, |d| d.child(icon("check",18.,accent)))
+                    .on_click(cx.listener(move |this,_,_,cx| this.set("general.font", name.clone().into(), cx)))
+            }).collect::<Vec<_>>()
+        })).h(px(352.)).w_full();
+        div().child(title("Fonts", "Choose a typeface for Settings."))
+            .child(div().mt(px(24.)).mb(px(16.)).flex().gap(px(12.)).items_center()
+                .child(div().flex_1().truncate().text_size(px(26.)).child(self.settings_font(cx)))
+                .child(btn("reset-font", "Use Georgia", 0).font_family(FONT_TEXT)
+                    .on_click(cx.listener(|this,_,_,cx| this.set("general.font","Georgia".into(),cx)))))
+            .child(div().h(px(40.)).px(px(12.)).bg(wa(0.07)).rounded(px(10.)).font_family(FONT_TEXT).child(self.font_search.clone()))
+            .child(div().mt(px(12.)).when(count==0, |d| d.child("No matching fonts")).child(list))
+            .into_any_element()
+    }
+
     fn overview(&mut self, stage_w: f32, cx: &mut Context<Self>) -> AnyElement {
         let h = self.hub.read(cx);
-        let ios = h.ios();
-        let (eyebrow, t1, lead) = if ios {
-            (
-                "DYNAMIC ISLAND",
-                "The Dynamic Island, floating free.",
-                "A capsule that hovers just below the top edge and morphs into Live Activities, like on iPhone. Two activities split into a second bubble, and a click opens one as a lock-screen style card.",
-            )
-        } else {
-            (
-                "DYNAMIC NOTCH",
-                "A notch that lives on your desktop.",
-                "Flush with the top edge of your screen, with soft shoulders, like the MacBook notch. Music, lyrics, timers and alerts unfold right out of it.",
-            )
-        };
-        let swap = crate::spring::ease_out((self.look_at.elapsed().as_secs_f32() - 0.1) / 0.35);
-        let glow = |x: f32, y: f32, c: u32, s: f32| {
-            div().absolute().left(px(x)).top(px(y)).size(px(s)).rounded_full().shadow(vec![BoxShadow {
-                color: with_alpha(hex(c), 0.55),
-                offset: point(px(0.), px(0.)),
-                blur_radius: px(120.),
-                spread_radius: px(40.),
-            }])
-        };
-        let (g1, g2) = if ios { (0x3ec1e6, 0x8b7bff) } else { (0x3ee6c1, 0xc08bff) };
+        let current = palette(h);
         let stage = div()
             .relative()
-            .h(px(320.0))
+            .h(px(if h.ios() || crate::desktop::is_laptop() { 352.0 } else { 316.0 }))
             .w(px(stage_w))
             .rounded(px(20.0))
             .overflow_hidden()
-            .border_1()
-            .border_color(wa(0.08))
-            .bg(linear_gradient(180.0, linear_color_stop(hex(0x1a2246), 0.0), linear_color_stop(hex(0x0b0f22), 1.0)))
-            .child(glow(-60.0, 260.0, g1, 220.0))
-            .child(glow(stage_w - 200.0, 250.0, g2, 240.0))
-            .child(div().absolute().left(px(stage_w / 2.0 - 260.0)).top(px(-260.0)).size(px(520.0)).rounded_full().shadow(vec![BoxShadow {
-                color: with_alpha(hex(0x33417a), 0.6),
-                offset: point(px(0.), px(0.)),
-                blur_radius: px(90.),
-                spread_radius: px(10.),
-            }]))
+            .bg(with_alpha(hex(current.accent), 0.20))
             .child(div().absolute().top_0().left_0().size_full().child(self.preview.clone()))
-            .child(div().id("stage-shield").absolute().top_0().left_0().size_full().occlude())
-            .child(
-                div()
-                    .absolute()
-                    .left(px(16.0))
-                    .bottom(px(14.0))
-                    .flex()
-                    .items_center()
-                    .gap(px(7.0))
-                    .h(px(26.0))
-                    .px(px(11.0))
-                    .rounded(px(13.0))
-                    .bg(ba(0.42))
-                    .text_size(px(11.5))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(wa(0.85))
-                    .child(crate::island::parts::dot(RED, 7.0))
-                    .child("Live preview"),
-            );
-        let hero = div()
-            .mt(px(22.0))
-            .opacity(swap)
-            .child(div().text_size(px(12.0)).font_weight(FontWeight::BOLD).text_color(if ios { hex(0x64d2ff) } else { hex(0x7ee8d0) }).child(eyebrow))
-            .child(div().font_family(FONT_DISPLAY).text_size(px(30.0)).font_weight(FontWeight(750.0)).mt(px(6.0)).line_height(px(34.5)).child(t1))
-            .child(div().text_color(hex(0x98989d)).mt(px(8.0)).text_size(px(14.0)).line_height(px(22.4)).max_w(px(660.0)).child(lead));
-
+            .child(div().id("stage-shield").absolute().top_0().left_0().size_full().occlude());
+        let themes = crate::island::skins::choices(current, |theme, card| {
+            card.on_click(cx.listener(move |panel, _, _, cx| panel.set("island.theme", theme.name.into(), cx)))
+        });
         let mut notices = div().flex().flex_col();
         if h.diag.windhawk_island && h.i("enabled") {
             notices = notices.child(notice(true, "Two islands are running. Your Windhawk mod \"Dynamic Island for Windows\" sits in the same spot. Open Windhawk → My Mods and switch it off."));
@@ -718,13 +700,9 @@ impl PanelView {
             notices = notices.child(notice(false, "FluentFlyout also shows volume pop-ups. To avoid doubles, turn off Volume changes on the Island page or in FluentFlyout."));
         }
 
-        let tile = |id: &'static str, key: &'static str, ic: &'static str, color: u32, label: &'static str, this: &PanelView, cx: &mut Context<Self>| {
+        let tile = |id: &'static str, key: &'static str, ic: &'static str, _color: u32, label: &'static str, this: &PanelView, cx: &mut Context<Self>| {
             let on = this.get_b(key, cx);
-            let t = this.anim(key).clamp(0.0, 1.0);
-            let k = if on { t } else { 1.0 - t };
-            let c: Hsla = hex(color).into();
-            let grey: Hsla = hexa(0x7878804d).into();
-            let bg = Hsla { h: c.h, s: c.s * k, l: grey.l + (c.l - grey.l) * k, a: grey.a + (1.0 - grey.a) * k };
+            let bg = if on { hex(current.accent).into() } else { wa(0.08) };
             div()
                 .id(id)
                 .flex_1()
@@ -746,8 +724,7 @@ impl PanelView {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .when(on, |d| d.shadow(vec![BoxShadow { color: with_alpha(c, 0.45 * k), offset: point(px(0.), px(6.)), blur_radius: px(18.), spread_radius: px(0.) }]))
-                        .child(icon(ic, 21.0, gpui::white())),
+                        .child(icon(ic, 18.0, if on { hex(current.base) } else { hex(TEXT) })),
                 )
                 .child(div().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).child(label))
                 .child(div().text_size(px(12.0)).text_color(hex(0x98989d)).mt(px(-8.0)).child(if on { "On" } else { "Off" }))
@@ -776,33 +753,16 @@ impl PanelView {
                     .child(tile("q-hover", "island.hoverExpand", "pointer", ORANGE, "Open on hover", self, cx))
                     .child(tile("q-glow", "island.glow", "sparkle", BLUE, "Album glow", self, cx)),
             );
-        let stat = |label: &'static str, value: String, sub: &'static str| {
-            div()
-                .flex_1()
-                .px(px(16.0))
-                .py(px(14.0))
-                .rounded(px(16.0))
-                .bg(wa(0.045))
-                .border_1()
-                .border_color(wa(0.075))
-                .child(div().text_size(px(12.0)).text_color(hex(0x98989d)).font_weight(FontWeight::SEMIBOLD).child(label))
-                .child(div().font_family(FONT_DISPLAY).text_size(px(26.0)).font_weight(FontWeight(650.0)).mt(px(4.0)).child(value))
-                .child(div().text_size(px(11.5)).text_color(hex(DIM2)).child(sub))
-        };
-        let stats = div()
-            .flex()
-            .gap(px(10.0))
-            .child(stat("Memory", format!("{} MB", self.mem_mb.round()), "all processes"))
-            .child(stat("Idle CPU", "≈ 0%".into(), "event-driven, no polling"))
-            .child(stat("Processes", "1".into(), "native GPUI, no WebView2"));
         div()
+            .child(div().flex().items_center().justify_between().mb(px(16.0))
+                .child(div().text_size(px(24.0)).font_weight(FontWeight::SEMIBOLD).child("Overview"))
+                .child(div().text_color(wa(0.65)).text_size(px(13.0)).child("Live preview")))
             .child(div().flex().justify_center().child(stage))
-            .child(hero)
             .child(notices)
+            .child(sect("Theme"))
+            .child(themes)
             .child(sect("Quick settings"))
             .child(tiles)
-            .child(sect("Footprint"))
-            .child(stats)
             .into_any_element()
     }
 

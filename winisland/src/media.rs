@@ -349,11 +349,19 @@ fn is_gecko_hash(a: &str) -> bool {
 fn is_browser(aumid: &str) -> bool {
     let a = aumid.to_lowercase();
     is_gecko_hash(aumid)
-        || ["chrome", "msedge", "firefox", "zen", "brave", "opera", "vivaldi"].iter().any(|k| a.contains(k))
+        || ["chrome", "msedge", "firefox", "zen", "brave", "opera", "vivaldi", "librewolf", "floorp", "waterfox"].iter().any(|k| a.contains(k))
 }
 
 fn friendly_app(aumid: &str) -> String {
     let a = aumid.to_lowercase();
+    let exe = a.rsplit(['\\', '/']).next().unwrap_or(&a);
+    for token in exe.split(|c: char| !c.is_ascii_alphanumeric()) {
+        match token {
+            "zen" | "zenbrowser" => return "Zen".into(),
+            "riff" | "riffplayer" => return "Riff".into(),
+            _ => {}
+        }
+    }
     let known = [
         ("spotify", "Spotify"),
         ("chrome", "Chrome"),
@@ -361,7 +369,10 @@ fn friendly_app(aumid: &str) -> String {
         ("firefox", "Firefox"),
         ("brave", "Brave"),
         ("opera", "Opera"),
-        ("zen", "Browser"),
+        ("vivaldi", "Vivaldi"),
+        ("librewolf", "LibreWolf"),
+        ("floorp", "Floorp"),
+        ("waterfox", "Waterfox"),
         ("zunemusic", "Media Player"),
         ("media", "Media Player"),
         ("discord", "Discord"),

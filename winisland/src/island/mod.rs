@@ -2,6 +2,8 @@
 //! "Dynamic Notch" (notch.rs) and "Dynamic Island" (ios.rs). Geometry is driven by real springs that only
 //! run while something moves; when idle nothing is redrawn.
 
+mod dashboard;
+pub mod skins;
 pub mod ios;
 pub mod notch;
 pub mod parts;
@@ -35,6 +37,11 @@ pub enum Tab {
     Home,
     Lyrics,
     Timer,
+    Controls,
+    Mixer,
+    Discord,
+    Clipboard,
+    Themes,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,6 +122,8 @@ pub struct IslandView {
     collapse: Option<Task<()>>,
     hover_task: Option<Task<()>>,
     pub tab: Tab,
+    dashboard: dashboard::Dashboard,
+    spell: Option<Instant>,
     pub drop: DropInfo,
     drop_seq: u64,
     pub primary: Option<Activity>,
@@ -165,6 +174,8 @@ impl IslandView {
             collapse: None,
             hover_task: None,
             tab: Tab::Home,
+            dashboard: Default::default(),
+            spell: None,
             drop: DropInfo { id: 0, kind: DropKind::Greet, pic: None, icon: None, dot: None, k: String::new(), t1: String::new(), t2: String::new(), viz: false, w: 430.0 },
             drop_seq: 0,
             primary: None,
@@ -314,6 +325,22 @@ impl IslandView {
             None => s,
         };
         match s {
+            "controls" | "discord" | "mixer" | "clipboard" | "themes" => {
+                self.tab = match s {
+                    "controls" => Tab::Controls,
+                    "discord" => Tab::Discord,
+                    "mixer" => Tab::Mixer,
+                    "clipboard" => Tab::Clipboard,
+                    _ => Tab::Themes,
+                };
+                self.expand(cx);
+            }
+            "wizard" | "pixel" | "blocks" => {
+                let name = match s { "wizard" => "Harry Potter", "pixel" => "Pixel", _ => "Minecraft" };
+                hub.update(cx, |h, cx| h.set_setting("island.theme", name.into(), cx));
+                self.tab = Tab::Controls;
+                self.expand(cx);
+            }
             "sequence" => {
                 // for animated captures: idle → music → expanded → collapse (~6 s)
                 hub.update(cx, |h, cx| {
@@ -446,6 +473,7 @@ impl IslandView {
     pub fn set_view(&mut self, v: View, cx: &mut Context<Self>) {
         let was = self.view;
         self.view = v;
+        if was != v { self.sync_dashboard(cx); }
         self.refresh_wants(cx);
         if v != View::Exp {
             self.source_menu = false;
@@ -489,6 +517,7 @@ impl IslandView {
         self.transient = None;
         self.collapse = None;
         self.set_view(View::Compact, cx);
+        if matches!(self.tab, Tab::Clipboard | Tab::Discord) { self.tab = Tab::Home; }
     }
 
     pub fn expand(&mut self, cx: &mut Context<Self>) {
@@ -509,6 +538,9 @@ impl IslandView {
 
     pub fn set_tab(&mut self, t: Tab, cx: &mut Context<Self>) {
         self.tab = t;
+        self.source_menu = false;
+        self.sync_dashboard(cx);
+        self.refresh_wants(cx);
         if t == Tab::Lyrics {
             self.hub.update(cx, |h, cx| {
                 h.ensure_lyrics(cx);
@@ -663,10 +695,10 @@ impl IslandView {
             View::Hud => Content::Hud,
             View::Drop => Content::Drop(self.drop.id),
             View::Exp => {
-                if h.ios() {
+                if h.ios() && self.tab == Tab::Home {
                     Content::Exp(ios::card_kind(self, h) as u8)
                 } else {
-                    Content::Exp(self.tab as u8)
+                    Content::Exp(self.tab as u8 + if h.ios() { 10 } else { 0 })
                 }
             }
         }
@@ -779,6 +811,7 @@ impl IslandView {
         match self.view {
             View::Compact => matches!(mode, Mode::Music | Mode::MusicLyrics) && (h.i("visualizer") || mode == Mode::MusicLyrics),
             View::Drop => self.drop.viz && self.drop.kind == DropKind::Track,
+            View::Exp if !matches!(self.tab, Tab::Home | Tab::Lyrics) => false,
             View::Exp => {
                 if h.ios() {
                     ios::card_kind(self, h) == ios::CardKind::Music
@@ -836,7 +869,7 @@ impl IslandView {
             && h.i("visualizer")
             && h.media.active
             && h.media.playing
-            && (self.view == View::Exp || (self.view == View::Compact && matches!(mode, Mode::Music | Mode::MusicLyrics)) || self.view == View::Drop)
+            && ((self.view == View::Exp && self.tab == Tab::Home) || (self.view == View::Compact && matches!(mode, Mode::Music | Mode::MusicLyrics)) || self.view == View::Drop)
     }
 
     fn update_metering(&mut self, want: bool, cx: &mut Context<Self>) {
@@ -893,15 +926,16 @@ impl Render for IslandView {
             if sec.is_some() {
                 self.bub_activity = sec;
             }
-            if !ios {
+            if !ios || self.tab == Tab::Lyrics {
                 notch::prepare(self, h);
             }
             let moving = self.step(target, bub_target);
             let fading = self.content_at.elapsed().as_secs_f32() < 0.34 || self.prev.is_some();
-            if moving || fading {
+            let enchanted = self.spell.is_some_and(|at| at.elapsed().as_secs_f32() < 1.8);
+            if moving || fading || enchanted {
                 window.request_animation_frame();
             }
-            let glow_on = !ios && h.visible && h.i("glow") && h.media.active && h.media.playing && h.i("media");
+            let glow_on = !ios && (self.view != View::Exp || self.tab == Tab::Home) && h.visible && h.i("glow") && h.media.active && h.media.playing && h.i("media");
             let glow_state = (self.geo(), crate::theme::tint_color(h.media.tint), glow_on, !ios && h.visible);
             (ios, self.ambient_wanted(h, mode), self.metering_wanted(h, mode), glow_state)
         };

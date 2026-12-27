@@ -66,16 +66,32 @@ fn place_client(hwnd: HWND, r: RECT, flags: SET_WINDOW_POS_FLAGS) {
     }
 }
 
-pub fn make_overlay(hwnd: HWND, r: RECT) {
+fn disable_native_frame(hwnd: HWND) {
     unsafe {
-        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-        let ex = (ex | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0) & !WS_EX_APPWINDOW.0;
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
         let corner = DWMWCP_DONOTROUND;
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner as *const _ as _, 4);
         // no DWM transition animations when showing / hiding
         let on: i32 = 1;
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &on as *const _ as _, 4);
+    }
+}
+
+pub fn style_launcher(hwnd: HWND) {
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+        SetWindowLongPtrW(hwnd, GWL_STYLE, ((style & !WS_CAPTION.0) | WS_POPUP.0) as isize);
+        let border = DWMWA_COLOR_NONE;
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border as *const _ as _, 4);
+    }
+    disable_native_frame(hwnd);
+}
+
+pub fn make_overlay(hwnd: HWND, r: RECT) {
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        let ex = (ex | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0) & !WS_EX_APPWINDOW.0;
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
+        disable_native_frame(hwnd);
         set_region(hwnd, &[]);
     }
     place_client(hwnd, r, SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -182,10 +198,7 @@ pub fn make_glow_overlay(hwnd: HWND, r: RECT) {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         let ex = (ex | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0 | WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0) & !WS_EX_APPWINDOW.0;
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
-        let corner = DWMWCP_DONOTROUND;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner as *const _ as _, 4);
-        let on: i32 = 1;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &on as *const _ as _, 4);
+        disable_native_frame(hwnd);
     }
     place_client(hwnd, r, SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }

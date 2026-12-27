@@ -15,7 +15,7 @@ namespace FrostSetup
     /// Per-user only (no admin): HKCU and the user's own folders.</summary>
     internal static class Engine
     {
-        public const string AppName = "WinIsland", Version = "2.1.0", Publisher = "WinIsland";
+        public const string AppName = "WinIsland", Version = "2.2.0", Publisher = "WinIsland";
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\WinIsland";
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "FrostDesktop";
 

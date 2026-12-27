@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>WinIsland</title>
+  <defs>
+    <linearGradient id="edge" x2="1" y2="0">
+      <stop stop-color="#3374ed"/>
+      <stop offset=".5" stop-color="#2343be"/>
+      <stop offset="1" stop-color="#172c92"/>
+    </linearGradient>
+    <linearGradient id="surface" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#88f8ff"/>
+      <stop offset=".55" stop-color="#41bfff"/>
+      <stop offset="1" stop-color="#4283ff"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".2" y2="1">
+      <stop stop-color="#202d4b"/>
+      <stop offset="1" stop-color="#060b1e"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#edge)" d="M8 120h240v35q0 12-15 20l-84 47q-21 12-42 0l-84-47q-15-8-15-20Z"/>
+  <path fill="url(#surface)" d="M23 102l84-47q21-12 42 0l84 47q30 17 0 34l-84 47q-21 12-42 0l-84-47q-30-17 0-34Z"/>
+  <path fill="#b9faff" d="M8 119q0 9 15 17l84 47q21 12 42 0l84-47q15-8 15-17q0 12-15 20l-84 47q-21 12-42 0l-84-47q-15-8-15-20Z"/>
+  <ellipse cx="128" cy="122" rx="76" ry="19" fill="#1153be" opacity=".34"/>
+  <rect x="36" y="32" width="184" height="88" rx="44" fill="url(#glass)"/>
+  <path fill="#fff" opacity=".18" d="M36 76a44 44 0 0 1 44-44h96a44 44 0 0 1 44 44 45 45 0 0 0-44-41H80a45 45 0 0 0-44 41Z"/>
+  <path fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" d="M70 71v10m20-27v44m20-35v26m20-18v10"/>
+  <circle cx="181" cy="76" r="13" fill="#50ffd1"/>
+</svg>

@@ -10,6 +10,26 @@ const F: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" f
 
 fn icon(name: &str) -> Option<String> {
     let (head, body): (&str, &str) = match name {
+        "controls" => (S, r#"<path d="M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z"/>"#),
+        "wifi" => (S, r#"<path d="M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-3 8 0M12 20v-.5"/>"#),
+        "bluetooth" => (S, r#"<path d="M5 6l12 12-5 4V2l5 4L5 18"/>"#),
+        "headphones" => (S, r#"<path d="M3 16v-4a9 9 0 0 1 18 0v4M3 14h5v7H5a2 2 0 0 1-2-2zM21 14h-5v7h3a2 2 0 0 0 2-2z"/>"#),
+        "copy" => (S, r#"<path d="M9 8h11v13H9zM5 16H3V3h11v2"/>"#),
+        "palette" => (S, r#"<path d="M12 3a9 9 0 1 0 0 18c4 0-3-7 5-7 7 0 4-11-5-11zM7 11v.5M11 7v.5M16 9v.5"/>"#),
+        "tack" => (S, r#"<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>"#),
+        "winisland" => return Some(include_str!("../../branding/launcher.svg").into()),
+        "search" => (S, r#"<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>"#),
+        "document" => (S, r#"<path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 13h6 M9 17h4"/>"#),
+        "application" => (S, r#"<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20 M6 6.5h1"/>"#),
+        "folder" => (S, r#"<path d="M2 6h7l2 2h11v12H2z"/>"#),
+        "link" => (S, r#"<path d="M10 14l4-4M7 11l-2 2a4 4 0 0 0 6 6l2-2M11 7l2-2a4 4 0 0 1 6 6l-2 2"/>"#),
+        "bolt" => (S, r#"<path d="M14 2 4 14h7l-1 8 10-13h-7z"/>"#),
+        "type" => (S, r#"<path d="M3 8V5h18v3M12 5v15M8 20h8"/>"#),
+        "zen" => (S, r#"<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 9a3 3 0 0 1 0 6"/>"#),
+        "spotify" => (S, r#"<circle cx="12" cy="12" r="9"/><path d="M6.5 9.5q6-2 11 1.5M7.5 12.5q5-1.6 9 1.4M8.5 15.1q3.8-.9 6.5 1"/>"#),
+        "globe" => (S, r#"<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>"#),
+        "cube" => (S, r#"<path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/>"#),
+        "scar" => (F, r#"<path d="M17 1 5 13l8-1-5 11 12-15-9 2z"/>"#),
         "play" => (F, r#"<path d="M8 5.5v13l10.5-6.5z"/>"#),
         "pause" => (F, r#"<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>"#),
         "next" => (F, r#"<path d="M5.5 6v12l9-6z"/><rect x="16" y="6" width="2.6" height="12" rx="1"/>"#),
@@ -83,4 +103,41 @@ impl AssetSource for Assets {
 
 pub fn path(name: &str) -> SharedString {
     SharedString::from(format!("icons/{name}.svg"))
+}
+
+pub fn riff_icon() -> Option<std::sync::Arc<gpui::RenderImage>> {
+    use std::{fs::File, io::{Read, Seek, SeekFrom}, path::PathBuf, sync::OnceLock};
+
+    static ICON: OnceLock<Option<std::sync::Arc<gpui::RenderImage>>> = OnceLock::new();
+    ICON.get_or_init(|| {
+        let path = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+            .join("Programs/Riff/resources/app.asar");
+        let mut archive = File::open(path).ok()?;
+        let mut prefix = [0;16];
+        archive.read_exact(&mut prefix).ok()?;
+        let header_size = u32::from_le_bytes(prefix[4..8].try_into().ok()?) as u64;
+        let json_size = u32::from_le_bytes(prefix[12..16].try_into().ok()?) as usize;
+        if json_size > 8 * 1024 * 1024 || json_size as u64 + 8 > header_size {
+            return None;
+        }
+        let mut header = vec![0;json_size];
+        archive.read_exact(&mut header).ok()?;
+        let header: serde_json::Value = serde_json::from_slice(&header).ok()?;
+        let entry = &header["files"]["assets"]["files"]["01-default.svg"];
+        let size = usize::try_from(entry["size"].as_u64()?).ok()?;
+        if size > 256 * 1024 {
+            return None;
+        }
+        let offset = entry["offset"].as_str()?.parse::<u64>().ok()?;
+        archive.seek(SeekFrom::Start((8 + header_size).checked_add(offset)?)).ok()?;
+        let mut svg = vec![0;size];
+        archive.read_exact(&mut svg).ok()?;
+
+        let tree = resvg::usvg::Tree::from_data(&svg, &resvg::usvg::Options::default()).ok()?;
+        let mut image = resvg::tiny_skia::Pixmap::new(64,64)?;
+        let scale = resvg::tiny_skia::Transform::from_scale(64.0 / tree.size().width(),64.0 / tree.size().height());
+        resvg::render(&tree,scale,&mut image.as_mut());
+        let rgba = ::image::load_from_memory(&image.encode_png().ok()?).ok()?.into_rgba8();
+        Some(crate::media::rgba_to_render(rgba).0)
+    }).clone()
 }

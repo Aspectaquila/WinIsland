@@ -1,0 +1,28 @@
+{
+  "name": "winisland-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build --base=./",
+    "preview": "vite preview",
+    "predev": "node landscape.ts",
+    "prebuild": "node landscape.ts"
+  },
+  "dependencies": {
+    "@icons-pack/react-simple-icons": "^13.16.0",
+    "gsap": "^3.15.1",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "license": "Apache-2.0"
+}

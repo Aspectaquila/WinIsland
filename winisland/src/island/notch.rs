@@ -14,11 +14,14 @@ const LINE_H: f32 = 38.0;
 const LYR_VIEW_H: f32 = 196.0;
 const LYR_PAD: f32 = 70.0;
 
-fn exp_h(tab: Tab) -> f32 {
+pub(super) fn exp_h(tab: Tab) -> f32 {
     match tab {
-        Tab::Home => 252.0,
-        Tab::Lyrics => 304.0,
-        Tab::Timer => 220.0,
+        Tab::Home => 264.0,
+        Tab::Lyrics => 316.0,
+        Tab::Timer => 232.0,
+        Tab::Controls => dashboard::controls_height() + 80.0,
+        Tab::Themes => 324.0,
+        _ => 344.0,
     }
 }
 
@@ -100,11 +103,12 @@ pub fn render(v: &IslandView, window: &mut Window, cx: &Context<IslandView>) -> 
     let center = v.cx_center();
     let (a_in, a_out) = v.fades();
 
+    let base = palette(v.hub.read(cx)).base;
     let shape = canvas(
         move |_, _, _| (),
         move |bounds, _, window, _| {
             if let Some(p) = notch_path(bounds.origin.x.f() + center, Geo { y: bounds.origin.y.f(), ..g }) {
-                window.paint_path(p, gpui::black());
+                window.paint_path(p, hex(base));
             }
         },
     )
@@ -136,6 +140,7 @@ pub fn render(v: &IslandView, window: &mut Window, cx: &Context<IslandView>) -> 
         }
     }
     clip = clip.child(content(v, v.content, g, a_in, true, window, cx));
+    clip = clip.children(skins::spell_layer(palette(v.hub.read(cx)), g, v));
 
     div().size_full().relative().child(shape).child(clip).into_any_element()
 }
@@ -161,15 +166,20 @@ fn content(v: &IslandView, c: Content, g: Geo, alpha: f32, entering: bool, windo
         .h(px(h))
         .opacity(alpha)
         .text_color(hex(TEXT))
-        .font_family(FONT_TEXT)
+        .font_family(skins::family(palette(v.hub.read(cx)), FONT_TEXT))
         .child(inner)
         .into_any_element()
 }
 
-fn tab_of(t: u8) -> Tab {
+pub(super) fn tab_of(t: u8) -> Tab {
     match t {
         1 => Tab::Lyrics,
         2 => Tab::Timer,
+        3 => Tab::Controls,
+        4 => Tab::Mixer,
+        5 => Tab::Discord,
+        6 => Tab::Clipboard,
+        7 => Tab::Themes,
         _ => Tab::Home,
     }
 }
@@ -191,7 +201,7 @@ fn dots(v: &IslandView, h: &Hub) -> Vec<Div> {
 fn compact(v: &IslandView, mode: Mode, w: f32, window: &mut Window, cx: &Context<IslandView>) -> AnyElement {
     let h = v.hub.read(cx);
     let tint = tint_color(h.media.tint);
-    let side = || div().flex().flex_none().items_center().gap(px(7.0)).h_full().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD);
+    let side = || div().flex().flex_none().items_center().gap(px(7.0)).h_full().text_size(px(14.0)).font_weight(FontWeight::SEMIBOLD);
     let mut l = side().text_color(hex(TEXT));
     let mut r = side().text_color(hex(DIM));
     let mut m: Option<AnyElement> = None;
@@ -210,7 +220,7 @@ fn compact(v: &IslandView, mode: Mode, w: f32, window: &mut Window, cx: &Context
             if mode == Mode::MusicLyrics {
                 let (i, p) = v.lyric_now(h);
                 let text = if i < 0 { "♪".to_string() } else { h.lyrics.lines[i as usize].1.clone() };
-                let k = Kar { size: 12.5, weight: FontWeight(650.0), family: FONT_TEXT, max_w: w - 28.0 - 22.0 - 40.0 - 20.0 - 14.0, dim: wa(0.32), fill: gpui::white().into() };
+                let k = Kar { size: 12.5, weight: FontWeight(650.0), family: skins::family(palette(h), FONT_TEXT), max_w: w - 28.0 - 22.0 - 40.0 - 20.0 - 14.0, dim: wa(0.32), fill: gpui::white().into() };
                 let line = karaoke(window, &text, if i < 0 { 0.0 } else { p }, &k);
                 m = Some(div().flex_1().min_w_0().flex().items_center().justify_center().h_full().px(px(10.0)).child(line).into_any_element());
             }
@@ -308,68 +318,18 @@ fn drop_view(v: &IslandView, cx: &Context<IslandView>) -> AnyElement {
 }
 
 // ---------------------------------------------------------------- expanded dashboard
-fn expanded(v: &IslandView, tab: Tab, window: &mut Window, cx: &Context<IslandView>) -> AnyElement {
+pub(super) fn expanded(v: &IslandView, tab: Tab, window: &mut Window, cx: &Context<IslandView>) -> AnyElement {
     let h = v.hub.read(cx);
-    let tab_btn = |id: &'static str, t: Tab, ic: &'static str, label: &'static str, cx: &Context<IslandView>| {
-        let on = tab == t;
-        div()
-            .id(id)
-            .h(px(24.0))
-            .px(px(10.0))
-            .rounded(px(12.0))
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .text_size(px(12.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .cursor_pointer()
-            .text_color(if on { hex(TEXT) } else { hex(DIM) })
-            .when(on, |d| d.bg(wa(0.14)))
-            .hover(|s| s.text_color(hex(TEXT)))
-            .child(icon(ic, 13.0, if on { hex(TEXT) } else { hex(DIM) }))
-            .child(label)
-            .on_click(cx.listener(move |this, _, _, cx| {
-                cx.stop_propagation();
-                this.set_tab(t, cx)
-            }))
-    };
-    let mut tabs = div().flex().gap(px(2.0)).child(tab_btn("tab-home", Tab::Home, "home", "Home", cx));
-    if h.lyrics_on() {
-        tabs = tabs.child(tab_btn("tab-lyrics", Tab::Lyrics, "mic", "Lyrics", cx));
-    }
-    tabs = tabs.child(tab_btn("tab-timer", Tab::Timer, "clock", "Timer", cx));
-
-    let topbar = div()
-        .h(px(30.0))
-        .flex()
-        .items_center()
-        .gap(px(4.0))
-        .child(tabs)
-        .child(sources(v, h, cx))
-        .child(div().flex_1())
-        .child(div().flex().gap(px(5.0)).mr(px(6.0)).children(dots(v, h)))
-        .child(
-            div()
-                .id("gear")
-                .size(px(26.0))
-                .rounded_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .hover(|s| s.bg(wa(0.08)))
-                .child(icon("gear", 15.0, hex(DIM)))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.open_settings(cx)
-                })),
-        );
+    let mut topbar = dashboard::header(tab,h,cx);
+    if tab == Tab::Home { topbar = topbar.child(sources(v,h,cx)); }
+    topbar = topbar.child(div().flex_1()).child(div().flex().gap(px(5.0)).children(dots(v,h))).child(dashboard::gear(cx));
     let page = match tab {
         Tab::Home => home(v, h, cx),
         Tab::Lyrics => lyrics_page(v, h, window, cx),
         Tab::Timer => timer_page(h, cx),
+        _ => dashboard::page(v,tab,h,cx),
     };
-    div().size_full().pt(px(6.0)).px(px(18.0)).pb(px(18.0)).flex().flex_col().child(topbar).child(div().pt(px(12.0)).flex_1().child(page)).into_any_element()
+    div().size_full().pt(px(10.0)).px(px(18.0)).pb(px(18.0)).flex().flex_col().child(topbar).child(div().pt(px(12.0)).flex_1().child(page)).into_any_element()
 }
 
 fn sources(v: &IslandView, h: &Hub, cx: &Context<IslandView>) -> AnyElement {
@@ -380,33 +340,35 @@ fn sources(v: &IslandView, h: &Hub, cx: &Context<IslandView>) -> AnyElement {
     let tint = tint_color(h.media.tint);
     let _ = v;
     div()
+        .id("media-sources")
         .flex()
         .gap(px(4.0))
         .min_w_0()
-        .overflow_hidden()
+        .overflow_x_scroll()
         .ml(px(10.0))
         .children(list.iter().enumerate().map(|(i, s)| {
             let id = s.id.clone();
             let on = s.selected;
             div()
                 .id(("src", i))
-                .h(px(24.0))
-                .max_w(px(168.0))
+                .h(px(28.0))
+                .max_w(px(124.0))
+                .flex_none()
                 .pl(px(8.0))
                 .pr(px(10.0))
                 .rounded(px(12.0))
                 .flex()
                 .items_center()
                 .gap(px(6.0))
-                .text_size(px(11.5))
+                .text_size(px(14.0))
                 .cursor_pointer()
                 .border_1()
                 .border_color(if on { with_alpha(tint, 0.55) } else { wa(0.14) })
                 .when(on, |d| d.bg(with_alpha(tint, 0.22)).text_color(hex(TEXT)))
                 .when(!on, |d| d.text_color(hex(DIM)).hover(|s| s.bg(wa(0.08)).text_color(hex(TEXT))))
-                .child(if s.playing { dot(GREEN, 6.0) } else { div().size(px(6.0)).flex_none().rounded_full().bg(hex(DIM2)) })
-                .child(div().flex_none().font_weight(FontWeight(650.0)).child(s.app.clone()))
-                .child(div().min_w_0().truncate().opacity(0.7).child(s.title.clone()))
+                .child(app_icon(&s.app, s.browser, 14.0, wa(0.8)))
+                .child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(s.app.clone()))
+                .when(s.playing, |d| d.child(div().size(px(5.0)).flex_none().rounded_full().bg(hex(GREEN))))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     if !on {
@@ -467,7 +429,7 @@ fn home(v: &IslandView, h: &Hub, cx: &Context<IslandView>) -> AnyElement {
             .child(div().text_size(px(16.0)).font_weight(FontWeight(650.0)).truncate().child(m.title.clone()))
             .child(div().text_size(px(13.0)).text_color(hex(DIM)).truncate().mt(px(2.0)).child(m.artist.clone()));
         if !m.app.is_empty() {
-            titles = titles.child(div().text_size(px(11.0)).text_color(tint).font_weight(FontWeight(650.0)).mt(px(3.0)).child(m.app.clone()));
+            titles = titles.child(div().text_size(px(13.0)).text_color(tint).font_weight(FontWeight(650.0)).mt(px(3.0)).child(m.app.clone()));
         }
         let mut row1 = div().flex().items_start().gap(px(10.0)).child(titles);
         if h.i("visualizer") {
@@ -490,7 +452,7 @@ fn home(v: &IslandView, h: &Hub, cx: &Context<IslandView>) -> AnyElement {
                 div()
                     .flex()
                     .justify_between()
-                    .text_size(px(11.0))
+                    .text_size(px(13.0))
                     .text_color(hex(DIM))
                     .mt(px(1.0))
                     .child(crate::util::clock(pos))
@@ -556,7 +518,7 @@ fn home(v: &IslandView, h: &Hub, cx: &Context<IslandView>) -> AnyElement {
             .flex()
             .flex_col()
     };
-    let label = |s: String| div().text_size(px(10.5)).text_color(hex(DIM)).font_weight(FontWeight(650.0)).child(s.to_uppercase());
+    let label = |s: String| div().text_size(px(12.0)).text_color(hex(DIM)).font_weight(FontWeight::SEMIBOLD).child(s);
     let mut side = div().w(px(186.0)).flex_none().flex().flex_col().gap(px(8.0));
     if h.i("weather") {
         side = side.child(match &h.weather {
@@ -568,7 +530,7 @@ fn home(v: &IslandView, h: &Hub, cx: &Context<IslandView>) -> AnyElement {
                         .items_center()
                         .justify_between()
                         .mt(px(2.0))
-                        .child(div().font_family(FONT_DISPLAY).text_size(px(26.0)).line_height(px(29.0)).child(format!("{}°", w.temp.unwrap_or(0.0))))
+                        .child(div().font_family(skins::family(palette(h), FONT_DISPLAY)).text_size(px(26.0)).line_height(px(29.0)).child(format!("{}°", w.temp.unwrap_or(0.0))))
                         .child(icon(crate::util::weather_icon(w.code, w.is_day), 26.0, hex(0xc9ecff))),
                 )
                 .child(div().text_size(px(11.5)).text_color(hex(DIM)).truncate().child(format!(
@@ -733,7 +695,7 @@ fn lyrics_page(v: &IslandView, h: &Hub, window: &mut Window, cx: &Context<Island
                     let is_cur = i == cur;
                     let (op, size) = if is_cur { (1.0, 23.0) } else if i < cur { (0.4, 21.6) } else { (0.55, 21.6) };
                     let p = if is_cur { fill } else if i < cur { 1.0 } else { 0.0 };
-                    let k = Kar { size, weight: FontWeight::BOLD, family: FONT_DISPLAY, max_w: EXP_W - 36.0 - 8.0, dim: wa(0.32), fill: gpui::white().into() };
+                    let k = Kar { size, weight: FontWeight::BOLD, family: skins::family(palette(h), FONT_DISPLAY), max_w: EXP_W - 36.0 - 8.0, dim: wa(0.32), fill: gpui::white().into() };
                     let shown = if text.is_empty() { "♪" } else { text.as_str() };
                     let t = *t;
                     lines = lines.child(
@@ -778,7 +740,7 @@ fn timer_page(h: &Hub, cx: &Context<IslandView>) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_center()
-                .font_family(FONT_DISPLAY)
+                .font_family(skins::family(palette(h), FONT_DISPLAY))
                 .text_size(px(34.0))
                 .font_weight(FontWeight::LIGHT)
                 .child(if running { t.label() } else { "0:00".into() }),

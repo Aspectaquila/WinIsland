@@ -74,7 +74,8 @@ pub fn geo(v: &IslandView, h: &Hub) -> Geo {
         }
         View::Hud => Geo { w: 262.0, h: CAP_H, r: CAP_H / 2.0, y: TOP },
         View::Drop => Geo { w: banner_w(v), h: 84.0, r: 42.0, y: TOP },
-        View::Exp => Geo { w: CARD_W, h: card_h(v, card_kind(v, h)), r: 44.0, y: TOP },
+        View::Exp if v.tab != Tab::Home => Geo { w: notch::EXP_W, h: notch::exp_h(v.tab), r: 28.0, y: TOP },
+        View::Exp => Geo { w: CARD_W, h: card_h(v, card_kind(v, h)) + 42.0, r: 32.0, y: TOP },
     }
 }
 
@@ -98,9 +99,9 @@ pub fn render(v: &IslandView, window: &mut Window, cx: &mut Context<IslandView>)
         .w(px(g.w))
         .h(px(g.h))
         .rounded(px(rr))
-        .bg(gpui::black())
+        .bg(hex(palette(v.hub.read(cx)).base))
         .overflow_hidden()
-        .font_family(FONT_DISPLAY)
+        .font_family(skins::family(palette(v.hub.read(cx)), FONT_DISPLAY))
         .text_color(hex(TEXT))
         .on_click(cx.listener(|this, _, _, cx| {
             if this.source_menu {
@@ -122,6 +123,7 @@ pub fn render(v: &IslandView, window: &mut Window, cx: &mut Context<IslandView>)
         }
     }
     cap = cap.child(content(v, v.content, g, a_in, true, window, cx));
+    cap = cap.children(skins::spell_layer(palette(v.hub.read(cx)), g, v));
 
     let mut root = div().size_full().relative().child(cap);
     if let Some((bx, by, bd)) = v.bubble_geo() {
@@ -157,9 +159,10 @@ fn content(v: &IslandView, c: Content, g: Geo, alpha: f32, entering: bool, windo
     let (w, hh) = match c {
         Content::Compact(_) | Content::Hud => (g.w, g.h),
         Content::Drop(_) => (banner_w(v), 84.0),
+        Content::Exp(k) if k >= 10 => (notch::EXP_W,notch::exp_h(notch::tab_of(k-10))),
         Content::Exp(k) => {
             let k = kind_of(k);
-            (CARD_W, card_h(v, k))
+            (CARD_W, card_h(v, k)+42.0)
         }
     };
     let scale_y = if entering { (1.0 - alpha) * 5.0 } else { 0.0 };
@@ -167,11 +170,14 @@ fn content(v: &IslandView, c: Content, g: Geo, alpha: f32, entering: bool, windo
         Content::Compact(m) => compact(v, h, m, g.w, window),
         Content::Hud => hud(h),
         Content::Drop(_) => banner(v, h),
-        Content::Exp(k) => match kind_of(k) {
+        Content::Exp(k) if k >= 10 => notch::expanded(v,notch::tab_of(k-10),window,cx),
+        Content::Exp(k) => div().size_full()
+            .child(div().pt(px(10.0)).px(px(20.0)).h(px(42.0)).child(dashboard::header(Tab::Home,h,cx)))
+            .child(div().relative().h(px(hh-42.0)).child(match kind_of(k) {
             CardKind::Music => music_card(v, h, window, cx),
             CardKind::Timer => timer_card(v, h, cx),
             CardKind::Idle => idle_card(v, h, cx),
-        },
+        })).into_any_element(),
     };
     div()
         .absolute()
@@ -220,7 +226,7 @@ fn compact(v: &IslandView, h: &Hub, mode: Mode, w: f32, window: &mut Window) -> 
             if mode == Mode::MusicLyrics {
                 let (i, p) = v.lyric_now(h);
                 let text = if i < 0 { "♪".to_string() } else { h.lyrics.lines[i as usize].1.clone() };
-                let k = Kar { size: 13.0, weight: FontWeight(650.0), family: FONT_DISPLAY, max_w: w - 31.0 - 40.0 - 36.0, dim: wa(0.32), fill: gpui::white().into() };
+                let k = Kar { size: 13.0, weight: FontWeight(650.0), family: skins::family(palette(h), FONT_DISPLAY), max_w: w - 31.0 - 40.0 - 36.0, dim: wa(0.32), fill: gpui::white().into() };
                 r = r.child(div().flex_1().min_w_0().flex().justify_center().px(px(12.0)).child(karaoke(window, &text, if i < 0 { 0.0 } else { p }, &k)));
             }
             r.child(trailing).into_any_element()
@@ -356,11 +362,12 @@ fn music_card(v: &IslandView, h: &Hub, window: &mut Window, cx: &Context<IslandV
         .items_center()
         .gap(px(3.0))
         .mt(px(3.0))
-        .text_size(px(12.5))
-        .font_weight(FontWeight(650.0))
+        .text_size(px(14.0))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(tint)
         .when(multi, |d| d.cursor_pointer().px(px(8.0)).py(px(2.0)).ml(px(-2.0)).rounded(px(9.0)).bg(with_alpha(tint, 0.16)))
-        .child(app_name)
+        .child(app_icon(&app_name, m.browser, 14.0, tint))
+        .child(div().truncate().child(app_name))
         .when(multi, |d| d.child(icon(if v.source_menu { "chevUp" } else { "chevDown" }, 12.0, tint)))
         .on_click(cx.listener(move |this, _, _, cx| {
             cx.stop_propagation();
@@ -409,7 +416,7 @@ fn music_card(v: &IslandView, h: &Hub, window: &mut Window, cx: &Context<IslandV
             LyrState::Synced => {
                 let (i, p) = v.lyric_now(h);
                 let text = if i < 0 { "♪".to_string() } else { h.lyrics.lines[i as usize].1.clone() };
-                let k = Kar { size: 18.0, weight: FontWeight::BOLD, family: FONT_DISPLAY, max_w: CARD_W - 2.0 * PAD, dim: wa(0.3), fill: gpui::white().into() };
+                let k = Kar { size: 18.0, weight: FontWeight::BOLD, family: skins::family(palette(h), FONT_DISPLAY), max_w: CARD_W - 2.0 * PAD, dim: wa(0.3), fill: gpui::white().into() };
                 karaoke(window, &text, if i < 0 { 0.0 } else { p }, &k).into_any_element()
             }
             LyrState::Loading => div().text_size(px(14.0)).text_color(hex(DIM_IOS)).child("Looking up lyrics…").into_any_element(),
@@ -519,7 +526,7 @@ fn source_menu(h: &Hub, cx: &Context<IslandView>) -> AnyElement {
         .flex()
         .flex_col()
         .on_click(|_, _, cx| cx.stop_propagation())
-        .child(div().px(px(14.0)).pt(px(10.0)).pb(px(6.0)).text_size(px(12.0)).text_color(hex(DIM_IOS)).font_weight(FontWeight::SEMIBOLD).child("Control playback on"));
+        .child(div().px(px(14.0)).pt(px(10.0)).pb(px(6.0)).text_size(px(13.0)).text_color(hex(DIM_IOS)).font_weight(FontWeight::SEMIBOLD).child("Control playback on"));
     for (i, s) in list.iter().enumerate() {
         let id = s.id.clone();
         let sel = s.selected;
@@ -536,15 +543,9 @@ fn source_menu(h: &Hub, cx: &Context<IslandView>) -> AnyElement {
                 .cursor_pointer()
                 .hover(|st| st.bg(wa(0.06)))
                 .child(div().w(px(16.0)).flex_none().child(if sel { icon("check", 15.0, hex(BLUE)).into_any_element() } else { div().into_any_element() }))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(div().flex().items_center().gap(px(6.0)).child(div().text_size(px(14.0)).font_weight(FontWeight::SEMIBOLD).child(s.app.clone())).when(s.playing, |d| d.child(dot(GREEN, 6.0))))
-                        .child(div().text_size(px(12.0)).text_color(hex(DIM_IOS)).truncate().child(s.title.clone())),
-                )
+                .child(app_icon(&s.app, s.browser, 16.0, wa(0.8)))
+                .child(div().flex_1().truncate().text_size(px(15.0)).font_weight(FontWeight::MEDIUM).child(s.app.clone()))
+                .when(s.playing, |d| d.child(div().size(px(6.0)).flex_none().rounded_full().bg(hex(GREEN))))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     this.source_menu = false;

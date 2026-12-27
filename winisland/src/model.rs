@@ -116,6 +116,7 @@ pub enum Event {
     /// pointer entered / left the island window (whose region is exactly the island shapes)
     IslandHover(bool),
     OpenPanel,
+    Search,
     ToggleIsland,
     Quit,
     RestoreQuit,

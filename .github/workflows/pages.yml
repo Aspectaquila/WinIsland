@@ -26,11 +26,16 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      # the installer is served from GitHub Releases, so leave it out of the site (keeps the artifact small)
-      - name: Stage site
-        run: rsync -a --exclude downloads/ website/ _site/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Build site
+        working-directory: website
+        run: npm ci && npm run build
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: _site
+          path: website/dist
       - id: deploy
         uses: actions/deploy-pages@v4

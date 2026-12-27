@@ -24,6 +24,7 @@ pub struct AppState {
     pub island: Option<WindowHandle<IslandView>>,
     pub island_hwnd: Option<HWND>,
     pub glow_hwnd: Option<HWND>,
+    pub launcher: Option<WindowHandle<crate::launcher::Launcher>>,
     pub panel: Option<WindowHandle<PanelView>>,
     pub locked: bool,
     pub display_off: bool,
@@ -36,6 +37,7 @@ pub struct AppState {
 impl Global for AppState {}
 
 pub fn run(cx: &mut App, opts: Options) {
+    crate::island::skins::load_fonts(cx);
     crate::input::bind_keys(cx);
     let demo = opts.demo.is_some();
     let rx = crate::model::init_channel();
@@ -76,7 +78,7 @@ pub fn run(cx: &mut App, opts: Options) {
             on_settings_changed(hub, patch.clone(), cx);
         }
     })];
-    cx.set_global(AppState { hub: hub.clone(), island: None, island_hwnd: None, glow_hwnd: None, panel: None, locked: false, display_off: false, fullscreen: false, demo, hide_island: opts.demo.as_deref() == Some("none"), _subs: subs });
+    cx.set_global(AppState { hub: hub.clone(), island: None, island_hwnd: None, glow_hwnd: None, panel: None, launcher: None, locked: false, display_off: false, fullscreen: false, demo, hide_island: opts.demo.as_deref() == Some("none"), _subs: subs });
 
     open_island(cx);
     apply_visibility(cx);
@@ -85,6 +87,7 @@ pub fn run(cx: &mut App, opts: Options) {
             Some("island") => Page::Island,
             Some("music") => Page::Music,
             Some("weather") => Page::Weather,
+            Some("fonts") => Page::Typography,
             Some("general") | Some("about") => Page::General,
             _ => Page::Overview,
         };
@@ -122,6 +125,7 @@ fn dispatch(ev: Event, cx: &mut App) {
     debug_count(&ev);
     let hub = cx.global::<AppState>().hub.clone();
     match ev {
+        Event::Search => crate::launcher::open(cx),
         Event::OpenPanel => open_panel(cx, Page::Overview),
         Event::Quit => quit(cx),
         Event::RestoreQuit => {
@@ -153,10 +157,13 @@ fn dispatch(ev: Event, cx: &mut App) {
         Event::DisplayChanged => {
             cx.spawn(async move |cx| {
                 cx.background_executor().timer(Duration::from_millis(800)).await;
-                let hwnds = cx.update(|cx| (cx.global::<AppState>().glow_hwnd, cx.global::<AppState>().island_hwnd)).unwrap_or((None, None));
+                let Ok((windows, rect)) = cx.update(|cx| {
+                    let st = cx.global::<AppState>();
+                    ([st.glow_hwnd, st.island_hwnd], island_rect())
+                }) else { return };
                 // outside of an App update: gpui re-enters on WM_SIZE
-                for h in [hwnds.0, hwnds.1].into_iter().flatten() {
-                    crate::win::move_overlay(h, island_rect());
+                for h in windows.into_iter().flatten() {
+                    crate::win::move_overlay(h, rect);
                     crate::win::sync_size(h);
                 }
                 let _ = cx.update(|cx| {
@@ -183,7 +190,7 @@ fn on_settings_changed(hub: Entity<Hub>, patch: Value, cx: &mut App) {
     let demo = cx.global::<AppState>().demo;
     let s = hub.read(cx).settings.clone();
     if !demo {
-        if patch.get("general").is_some() {
+        if patch["general"].get("autostart").is_some() || patch["general"].get("hotkey").is_some() {
             crate::system::set_autostart(s.b("general.autostart"));
             if s.b("general.hotkey") != crate::system::hotkey_on() {
                 crate::system::set_hotkey(s.b("general.hotkey"));

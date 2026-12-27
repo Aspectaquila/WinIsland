@@ -9,7 +9,7 @@ no browser engine. Two looks, switchable any time from the top of the Settings w
 
 | Look | What it is |
 |---|---|
-| **Dynamic Notch** | A notch flush with the top edge of the screen, with concave shoulders. Click or hover and it opens into a dashboard with Home, Lyrics and Timer tabs. |
+| **Dynamic Notch** | A notch flush with the top edge of the screen, with concave shoulders. Click or hover and it opens into a dashboard with playback, controls, Discord, mixer, clipboard, timer, lyrics and theme tabs. |
 | **Dynamic Island** | A floating capsule 10 px below the edge, built like the iPhone's: a compact view with content on the left and right, a second bubble that splits off when two activities run (tap it to swap), Live Activity cards for music and timers, widget tiles (sky weather, Activity-style CPU/RAM rings) and an iOS-style volume HUD. |
 
 * **Idle:** time + weather (or an empty island).
@@ -24,7 +24,7 @@ no browser engine. Two looks, switchable any time from the top of the Settings w
   Hides during fullscreen apps, while locked and when the screen is off.
 
 ## Install
-Run `dist\WinIslandSetup.exe` (about 6.2 MB). The wizard asks for the look, the folder (per-user, no admin),
+[Visit the website](https://aspectaquila.github.io/WinIsland/) or [download the latest published installer](https://github.com/Aspectaquila/WinIsland/releases/latest/download/WinIslandSetup.exe). The wizard asks for the look, the folder (per-user, no admin),
 autostart, shortcuts and lyrics. Uninstall from **Windows Settings → Apps → Installed apps → WinIsland**.
 
 Silent: `WinIslandSetup.exe /silent [/dir="…"] [/style=notch|island] [/noautostart] [/desktop] [/nostartmenu] [/nolaunch]`,
@@ -63,3 +63,14 @@ Idle: ~0 % CPU and ~82 MB private memory, in a single process (the previous WebV
 7 processes). While music plays, the visualizer and karaoke redraw at 30 fps for ~2 % of one core. Audio is sampled
 only while music plays and the island is visible; lyrics are fetched once per song; system stats are sampled only
 while they're on screen.
+## Website
+
+Use Node.js 24 in `website/`. Run `npm ci` and `npm run dev` for local development.
+Run `npm run build` to generate the static site in `website/dist/`. GitHub Pages deploys that directory.
+
+## License
+
+WinIsland's original source code is licensed under the [Apache License 2.0](LICENSE).
+Third-party components retain their own licenses, including [GPUI](winisland/vendor/gpui/LICENSE-APACHE),
+the [bundled fonts](branding/fonts/) under the SIL Open Font License, and
+[React Bits AnimatedContent](website/public/react-bits-license.txt) under MIT with the Commons Clause.

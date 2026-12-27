@@ -7,7 +7,7 @@ const send = (o) => (host ? host.postMessage(JSON.stringify(o)) : fake(o));
 
 const INSTALL = ['welcome', 'look', 'location', 'options', 'install', 'done'];
 const UNINSTALL = ['confirm', 'install', 'done'];
-const LABELS = { welcome: 'Welcome', look: 'Look', location: 'Location', options: 'Preferences', install: 'Install', done: 'Finish', confirm: 'Confirm' };
+const LABELS = { welcome: 'Welcome', look: 'Layout', location: 'Location', options: 'Preferences', install: 'Install', done: 'Finish', confirm: 'Confirm' };
 let mode = qs.get('mode') === 'uninstall' ? 'uninstall' : 'install';
 let flow = mode === 'install' ? INSTALL : UNINSTALL;
 let idx = 0, state = { style: 'notch', dir: '', dirError: null, sizeMB: 0, freeMB: 0, busy: false, failed: false };
@@ -78,7 +78,7 @@ function start() {
   else send({ cmd: 'uninstall', keepSettings: $('oKeep').checked });
 }
 function setProgress(pct, file) {
-  $('pfill').style.width = `calc(${Math.max(0, Math.min(100, pct))}% - 8px + ${36 * (1 - pct / 100)}px)`;
+  $('pfill').style.width = Math.max(0, Math.min(100, pct)) + '%';
   $('ppct').textContent = Math.round(pct) + '%';
   if (file) $('pfile').textContent = file;
 }
@@ -88,8 +88,9 @@ function onHost(m) {
     case 'init':
       mode = m.mode; flow = mode === 'install' ? INSTALL : UNINSTALL;
       Object.assign(state, { dir: m.dir, sizeMB: m.sizeMB, freeMB: m.freeMB, dirError: m.dirError });
+      $('ver').textContent = 'Version ' + m.version;
       $('dir').value = m.dir;
-      if (mode === 'uninstall') $('fine').textContent = 'Your music apps and everything else stay exactly as they are.';
+      if (mode === 'uninstall') $('fine').textContent = 'Remove WinIsland from this account';
       if (m.existing && mode === 'install') {
         $('upgradeNote').hidden = false;
         $('upgradeNote').textContent = `WinIsland ${m.existingVersion || ''} is already installed. Setup will update it in place and keep your settings.`;
@@ -105,7 +106,7 @@ function onHost(m) {
     case 'done':
       state.busy = false; setProgress(100, 'Done');
       $('doneTitle').textContent = mode === 'install' ? 'WinIsland is ready' : 'WinIsland was removed';
-      $('doneLead').textContent = mode === 'install' ? 'Look at the top of your screen. Click the island to open it, and press Ctrl + Alt + F for settings.' : 'Thanks for trying it. Everything WinIsland added to your PC is gone.';
+      $('doneLead').textContent = mode === 'install' ? 'Look at the top of your screen. Click the island to open it, and press Ctrl + Alt + F for settings.' : 'WinIsland has been removed from this account.';
       $('launchRow').hidden = mode !== 'install';
       setTimeout(() => go(flow.indexOf('done')), 450);
       break;
@@ -120,12 +121,12 @@ function onHost(m) {
       break;
   }
 }
-if (host) host.addEventListener('message', (e) => { try { onHost(JSON.parse(e.data)); } catch (err) { console.error(err); } });
+if (host) host.addEventListener('message', (e) => { try { onHost(JSON.parse(e.data)); } catch { onHost({ type: 'error', message: 'Setup could not read the installer response.' }); } });
 
 // ---------------------------------------------------------------- simulated host (browser preview / screenshots)
 function fake(o) {
   const reply = (m) => setTimeout(() => onHost(m), 30);
-  if (o.cmd === 'init') reply({ type: 'init', mode, version: '2.0.0', dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\WinIsland', sizeMB: 158, freeMB: 412000, dirError: null, existing: false });
+  if (o.cmd === 'init') reply({ type: 'init', mode, version: '2.2.0', dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\WinIsland', sizeMB: 158, freeMB: 412000, dirError: null, existing: false });
   if (o.cmd === 'checkDir') reply({ type: 'dir', dir: o.dir, freeMB: 412000, dirError: null, quiet: true });
   if (o.cmd === 'install' || o.cmd === 'uninstall') { let p = 0; const t = setInterval(() => { p += 4; onHost({ type: 'progress', pct: p, file: 'bin\\WinIsland.exe' }); if (p >= 100) { clearInterval(t); onHost({ type: 'done' }); } }, 60); }
 }

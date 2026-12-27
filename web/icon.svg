@@ -1,34 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>WinIsland</title>
   <defs>
-    <linearGradient id="fi-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1d2f6b"/><stop offset=".55" stop-color="#2b1d62"/><stop offset="1" stop-color="#0a0d22"/>
+    <linearGradient id="edge" x2="1" y2="0">
+      <stop stop-color="#3374ed"/>
+      <stop offset=".5" stop-color="#2343be"/>
+      <stop offset="1" stop-color="#172c92"/>
     </linearGradient>
-    <radialGradient id="fi-glow" cx=".5" cy=".7" r=".62">
-      <stop offset="0" stop-color="#8fd3ff" stop-opacity=".85"/><stop offset=".45" stop-color="#7c6bff" stop-opacity=".38"/><stop offset="1" stop-color="#7c6bff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="fi-aur" x1="0" x2="1">
-      <stop offset="0" stop-color="#3ee6c1"/><stop offset=".5" stop-color="#8fd3ff"/><stop offset="1" stop-color="#c08bff"/>
+    <linearGradient id="surface" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#88f8ff"/>
+      <stop offset=".55" stop-color="#41bfff"/>
+      <stop offset="1" stop-color="#4283ff"/>
     </linearGradient>
-    <linearGradient id="fi-rim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/>
+    <linearGradient id="glass" x2=".2" y2="1">
+      <stop stop-color="#202d4b"/>
+      <stop offset="1" stop-color="#060b1e"/>
     </linearGradient>
-    <filter id="fi-blur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
-    <filter id="fi-shadow" x="-30%" y="-60%" width="160%" height="260%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#000" flood-opacity=".55"/></filter>
-    <clipPath id="fi-clip"><rect width="256" height="256" rx="58"/></clipPath>
   </defs>
-  <g clip-path="url(#fi-clip)">
-    <rect width="256" height="256" fill="url(#fi-bg)"/>
-    <rect width="256" height="256" fill="url(#fi-glow)"/>
-    <path d="M-10 184 C 60 128, 140 222, 266 150" stroke="url(#fi-aur)" stroke-width="26" fill="none" filter="url(#fi-blur)" opacity=".95"/>
-    <path d="M-10 184 C 60 128, 140 222, 266 150" stroke="url(#fi-aur)" stroke-width="3.5" fill="none" opacity=".9"/>
-    <path d="M-10 210 C 70 170, 150 240, 266 186" stroke="url(#fi-aur)" stroke-width="14" fill="none" filter="url(#fi-blur)" opacity=".5"/>
-    <g fill="#fff" opacity=".85"><circle cx="58" cy="132" r="2.2"/><circle cx="204" cy="112" r="1.8"/><circle cx="170" cy="138" r="1.4"/><circle cx="88" cy="104" r="1.4"/></g>
-    <rect width="256" height="256" rx="58" fill="url(#fi-rim)" opacity=".5"/>
-  </g>
-  <g filter="url(#fi-shadow)">
-    <rect x="54" y="46" width="148" height="46" rx="23" fill="#000"/>
-  </g>
-  <circle cx="179" cy="69" r="7.5" fill="#141a33"/><circle cx="179" cy="69" r="3" fill="#2c3a6e"/>
-  <rect x="64" y="61" width="26" height="16" rx="5" fill="url(#fi-aur)" opacity=".95"/>
-  <rect x="0.75" y="0.75" width="254.5" height="254.5" rx="57.5" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/>
+  <path fill="url(#edge)" d="M8 120h240v35q0 12-15 20l-84 47q-21 12-42 0l-84-47q-15-8-15-20Z"/>
+  <path fill="url(#surface)" d="M23 102l84-47q21-12 42 0l84 47q30 17 0 34l-84 47q-21 12-42 0l-84-47q-30-17 0-34Z"/>
+  <path fill="#b9faff" d="M8 119q0 9 15 17l84 47q21 12 42 0l84-47q15-8 15-17q0 12-15 20l-84 47q-21 12-42 0l-84-47q-15-8-15-20Z"/>
+  <ellipse cx="128" cy="122" rx="76" ry="19" fill="#1153be" opacity=".34"/>
+  <rect x="36" y="32" width="184" height="88" rx="44" fill="url(#glass)"/>
+  <path fill="#fff" opacity=".18" d="M36 76a44 44 0 0 1 44-44h96a44 44 0 0 1 44 44 45 45 0 0 0-44-41H80a45 45 0 0 0-44 41Z"/>
+  <path fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" d="M70 71v10m20-27v44m20-35v26m20-18v10"/>
+  <circle cx="181" cy="76" r="13" fill="#50ffd1"/>
 </svg>

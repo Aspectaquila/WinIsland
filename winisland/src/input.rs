@@ -29,6 +29,7 @@ pub struct SubmitEvent;
 pub struct TextInput {
     focus_handle: FocusHandle,
     pub content: SharedString,
+    pub font_size: f32,
     placeholder: SharedString,
     selected_range: Range<usize>,
     selection_reversed: bool,
@@ -45,6 +46,7 @@ impl TextInput {
         TextInput {
             focus_handle: cx.focus_handle(),
             content: "".into(),
+            font_size: 13.,
             placeholder: placeholder.to_string().into(),
             selected_range: 0..0,
             selection_reversed: false,
@@ -371,7 +373,7 @@ impl Render for TextInput {
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .size_full()
             .line_height(px(20.))
-            .text_size(px(13.))
+            .text_size(px(self.font_size))
             .child(TextElement { input: cx.entity() })
     }
 }

@@ -141,6 +141,7 @@ pub fn create_message_window(hotkey: bool) -> HWND {
         let _ = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
         let _ = RegisterPowerSettingNotification(HANDLE(hwnd.0), &GUID_CONSOLE_DISPLAY_STATE, REGISTER_NOTIFICATION_FLAGS(0));
         set_hotkey(hotkey);
+        let _ = RegisterHotKey(Some(hwnd), 2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 0x20);
         add_tray();
         hwnd
     }
@@ -224,6 +225,7 @@ fn show_tray_menu(hwnd: HWND) {
             let w = wide(text);
             let _ = AppendMenuW(menu, flags, id, PCWSTR(w.as_ptr()));
         };
+        item(4, "Search apps and files\tCtrl+Alt+Space", MF_STRING);
         item(1, "Island settings", MF_STRING);
         let checked = if ISLAND_ENABLED.load(Ordering::SeqCst) { MF_CHECKED } else { MF_UNCHECKED };
         item(2, "Show island", MF_STRING | checked);
@@ -240,6 +242,7 @@ fn show_tray_menu(hwnd: HWND) {
             1 => post(Event::OpenPanel),
             2 => post(Event::ToggleIsland),
             3 => post(Event::Quit),
+            4 => post(Event::Search),
             _ => {}
         }
     }
@@ -267,6 +270,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 WM_CONTEXTMENU | WM_RBUTTONUP => show_tray_menu(hwnd),
                 _ => {}
             }
+            LRESULT(0)
+        }
+        WM_HOTKEY if wp.0 == 2 => {
+            post(Event::Search);
             LRESULT(0)
         }
         WM_HOTKEY if wp.0 == 1 => {

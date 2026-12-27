@@ -22,6 +22,7 @@ if (-not $SkipApp) {
   }
   if (-not $ok) { throw 'cargo build failed' }
   Copy-Item "$root\winisland\target\release\winisland.exe" "$pub\WinIsland.exe"
+  Copy-Item "$root\branding\fonts\*-OFL.txt" "$stage\payload"
 
   Write-Host '2/3 Packing payload.zip...'
   Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem

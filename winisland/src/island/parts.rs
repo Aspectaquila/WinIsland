@@ -11,6 +11,22 @@ pub fn icon(name: &str, size: f32, color: impl Into<Hsla>) -> Svg {
     svg().path(assets::path(name)).size(px(size)).flex_none().text_color(color.into())
 }
 
+pub fn app_icon(app: &str, browser: bool, size: f32, fallback: Hsla) -> AnyElement {
+    if app == "Riff" {
+        if let Some(image) = assets::riff_icon() {
+            return img_el(image, size, 0.0).into_any_element();
+        }
+    }
+    let (glyph, color) = match app {
+        "Zen" => ("zen", fallback),
+        "Spotify" => ("spotify", hex(0x1ed760).into()),
+        "Riff" => ("wave", fallback),
+        _ if browser => ("globe", fallback),
+        _ => ("music", fallback),
+    };
+    icon(glyph, size, color).into_any_element()
+}
+
 /// Visualizer bar heights (0.15..1), from the real output level when fresh, else gentle synthetic motion.
 pub fn viz_values(n: usize, level: f32, fresh: bool, t: f32) -> Vec<f32> {
     let base = if fresh { (level.powf(0.6) * 1.25).min(1.0) } else { 0.35 + 0.25 * (t * 1.3).sin() };

@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 const DEFAULTS: &str = r#"{
-  "island":  { "style": "notch", "enabled": true, "time": true, "weather": true, "media": true, "volume": true, "system": true,
+  "island":  { "style": "notch", "theme": "Ash", "enabled": true, "time": true, "weather": true, "media": true, "volume": true, "system": true,
                "notifications": true, "events": true, "collapseDelay": 0, "hideInFullscreen": true, "glow": true,
                "visualizer": true, "trackPopup": true, "lyrics": true, "lyricsNotch": true, "privacy": true, "hoverExpand": false, "idleInfo": true },
   "weather": { "city": "", "lat": null, "lon": null, "units": "c" },
-  "general": { "autostart": true, "hotkey": true }
+  "general": { "font": "Georgia", "autostart": true, "hotkey": true }
 }"#;
 
 /// The install root: the parent of the folder holding the exe (bin\winisland.exe → install folder).
@@ -77,6 +77,15 @@ pub fn migrate(doc: &mut Value) {
             _ => "notch",
         };
         island.insert("style".into(), Value::String(fixed.into()));
+        let theme = match island.get("theme").and_then(Value::as_str) {
+            Some("Graphite") => "Ash",
+            Some("Dune") => "Honey",
+            Some("Glacier") => "Tide",
+            Some("Grove") => "Mint",
+            Some("Iris") => "Lilac",
+            _ => return,
+        };
+        island.insert("theme".into(), theme.into());
     }
 }
 

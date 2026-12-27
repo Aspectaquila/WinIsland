@@ -6708,7 +6708,7 @@ checksum = "d6bbff5f0aada427a1e5a6da5f1f98158182f26556f345ac9e04d36d0ebed650"
 
 [[package]]
 name = "winisland"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "futures",
  "gpui",
@@ -6716,6 +6716,7 @@ dependencies = [
  "native-tls",
  "raw-window-handle",
  "regex",
+ "resvg",
  "serde_json",
  "sha1_smol",
  "smallvec",

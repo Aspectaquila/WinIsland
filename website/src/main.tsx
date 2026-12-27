@@ -5,6 +5,7 @@ import { SiGithub } from '@icons-pack/react-simple-icons'
 import AnimatedContent from './AnimatedContent'
 import Island from './Island'
 import SearchDemo from './SearchDemo'
+import Performance, {cpuLabel} from './Performance'
 import icon from '../assets/icon.svg'
 import './style.css'
 
@@ -12,7 +13,7 @@ const repo = 'https://github.com/Aspectaquila/WinIsland'
 const download = repo + '/releases/latest/download/WinIslandSetup.exe'
 const assets = import.meta.glob<string>(['../assets/shots/{island,notch}-{exp,lyrics,timer,hud,idle}.png','../assets/shots/panel-*.png','../assets/setup-*.png'], { eager:true, query:'?url', import:'default' })
 const picture = (name:string) => assets['../assets/'+name+'.png']
-const links = ['Features','Search','Settings','Install','FAQ']
+const links = ['Features','Search','Performance','Settings','Install','FAQ']
 const features = [
   { title:'Music controls', icon:Music2, shot:'exp', text:'Play, pause and skip tracks without switching windows. Pick the source when Spotify and your browser are both playing.' },
   { title:'Synced lyrics', icon:SlidersHorizontal, shot:'lyrics', text:'Follow the words as they’re sung. WinIsland looks up synced lyrics on LRCLIB and saves them on your PC.' },
@@ -58,7 +59,7 @@ function Hero(){
       <h1>Dynamic Island<br/><em>for Windows.</em></h1>
       <p>Music, timers and live updates, right at the top of your screen.</p>
       <DownloadLink/>
-      <span className="compatibility">Free for Windows 11 · 64-bit</span>
+      <span className="compatibility">Free for Windows 11 · <a className="perfLink" href="#performance">{cpuLabel} CPU in testing</a></span>
     </AnimatedContent>
     <Island/>
     <a className="scroll" href="#features" aria-label="Explore features"><ArrowDown size={20}/></a>
@@ -93,6 +94,7 @@ function Tour(){
       </AnimatedContent>
     </section>
     <SearchDemo/>
+    <Performance/>
     <section id="settings">
       <div className="wrap section">
         <h2>Make it <em>yours.</em></h2>

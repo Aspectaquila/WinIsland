@@ -58,11 +58,13 @@ FrostDesktop\
 The installer is attached to each GitHub release. Build it yourself with `installer\build.ps1`
 (needs Rust and the .NET SDK).
 
-## Footprint (measured on this PC)
-Idle: ~0 % CPU and ~82 MB private memory, in a single process (the previous WebView2 version used ~210 MB across
-7 processes). While music plays, the visualizer and karaoke redraw at 30 fps for ~2 % of one core. Audio is sampled
-only while music plays and the island is visible; lyrics are fetched once per song; system stats are sampled only
-while they're on screen.
+## Background performance
+
+During a 60-second test of WinIsland 2.2 on Windows 11 with 20 logical processors, the installed app averaged
+0.11% of total CPU capacity and 81.5 MB of resident memory, including 23.7 MB of private resident memory.
+The app was left untouched after startup. Results vary by machine and activity.
+[Explore the measurements](https://aspectaquila.github.io/WinIsland/#performance) or [download the samples](website/src/performance.csv).
+
 ## Website
 
 Use Node.js 24 in `website/`. Run `npm ci` and `npm run dev` for local development.
